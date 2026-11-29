@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Meronpan
+GenericName=Translator
+Comment=Local translator and MCP server
+Exec=meronpan
+Icon=meronpan
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=meronpan
+Keywords=Translate;Translation;Translator;

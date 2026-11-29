@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-app: var(--mp-bg-app);
+  --color-surface: var(--mp-bg-surface);
+  --color-tinted: var(--mp-bg-tinted);
+  --color-chats: var(--mp-bg-surface);
+  --color-header: var(--mp-bg-surface);
+  --color-hover: var(--mp-bg-hover);
+  --color-active: var(--mp-bg-active);
+  --color-border: var(--mp-border);
+  --color-primary: var(--mp-text-primary);
+  --color-secondary: var(--mp-text-secondary);
+  --color-accent: var(--mp-accent);
+  --color-accent-hover: var(--mp-accent-hover);
+  --color-accent-label: var(--mp-accent-label);
+  --color-danger: var(--mp-danger);
+  --color-danger-bg: var(--mp-danger-bg);
+  --color-danger-border: var(--mp-danger-border);
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+    "PingFang SC", "Noto Sans CJK JP", "Noto Sans CJK SC", "Microsoft YaHei",
+    sans-serif;
+}
+
+/* Meron Light (default) */
+:root {
+  --mp-bg-app: #f0f2f1;
+  --mp-bg-surface: #ffffff;
+  --mp-bg-tinted: #f2f4f3;
+  --mp-bg-hover: rgba(27, 33, 30, 0.06);
+  --mp-bg-active: #e1e6e3;
+  --mp-border: #dde3df;
+  --mp-text-primary: #1b211e;
+  --mp-text-secondary: #65716b;
+  --mp-accent: #0e7a58;
+  --mp-accent-hover: #006b4a;
+  --mp-accent-label: #ffffff;
+  --mp-danger: #c62828;
+  --mp-danger-bg: rgba(198, 40, 40, 0.08);
+  --mp-danger-border: rgba(198, 40, 40, 0.24);
+  color-scheme: light;
+}
+
+/* Meron Dark */
+.dark {
+  --mp-bg-app: #0c100e;
+  --mp-bg-surface: #151b18;
+  --mp-bg-tinted: #0d1210;
+  --mp-bg-hover: rgba(242, 245, 243, 0.06);
+  --mp-bg-active: #262f2a;
+  --mp-border: #29352f;
+  --mp-text-primary: #f2f5f3;
+  --mp-text-secondary: #98a39d;
+  --mp-accent: #40a984;
+  --mp-accent-hover: #4eb690;
+  --mp-accent-label: #0c100e;
+  --mp-danger: #f87171;
+  --mp-danger-bg: rgba(239, 68, 68, 0.12);
+  --mp-danger-border: rgba(239, 68, 68, 0.3);
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--mp-bg-surface);
+    color: var(--mp-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mp-border) transparent;
+  }
+}

@@ -1,0 +1,49 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, error) {
+	switch command {
+	case "app.info":
+		return map[string]any{
+			"name":       "Meronpan",
+			"version":    appVersion(),
+			"background": a.startInBackground,
+		}, nil
+
+	case "prefs.get":
+		a.mu.RLock()
+		prefs := a.prefs
+		a.mu.RUnlock()
+		return prefs, nil
+
+	case "prefs.set":
+		a.mu.Lock()
+		next := a.prefs
+		if v, ok := payload["defaultEngine"].(string); ok {
+			next.DefaultEngine = strings.TrimSpace(v)
+		}
+		if v, ok := payload["targetLanguage"].(string); ok {
+			next.TargetLanguage = strings.TrimSpace(v)
+		}
+		if v, ok := payload["theme"].(string); ok {
+			next.Theme = normalizeTheme(v)
+		}
+		err := saveUIPrefs(a.stateDir, next)
+		if err == nil {
+			a.prefs = next
+		}
+		a.mu.Unlock()
+		return next, err
+
+	case "window.resized":
+		if a.windowTracker != nil {
+			a.windowTracker.sampleAndSaveDebounced()
+		}
+		return map[string]any{"ok": true}, nil
+	}
+	return nil, fmt.Errorf("unknown command %q", command)
+}

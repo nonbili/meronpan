@@ -1,0 +1,95 @@
+import { useState } from "react";
+import { useValue } from "@legendapp/state/react";
+import { Check, Copy } from "lucide-react";
+import { displayLanguageName } from "../lib/languages";
+import { formatString, STRINGS } from "../lib/strings";
+import {
+  translateProgress$,
+  translating$,
+  translationResult$,
+} from "../states/translation";
+
+export function ResultPane() {
+  const result = useValue(translationResult$);
+  const translating = useValue(translating$);
+  const translateProgress = useValue(translateProgress$);
+  const [copied, setCopied] = useState(false);
+
+  const progressPct =
+    translateProgress && translateProgress.total > 0
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(
+              (translateProgress.progress / translateProgress.total) * 100,
+            ),
+          ),
+        )
+      : null;
+  const showDownloadProgress =
+    translating && progressPct !== null && progressPct < 100;
+
+  const handleCopy = async () => {
+    if (!result?.text) return;
+    try {
+      await navigator.clipboard.writeText(result.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard may be unavailable in headless environments.
+    }
+  };
+
+  return (
+    <section className="group relative flex min-h-0 flex-col bg-tinted">
+      <div className="flex-1 overflow-y-auto p-5 pb-11">
+        {result ? (
+          <div className="space-y-2">
+            {result.unchanged && (
+              <div className="text-xs text-secondary">
+                {formatString(STRINGS.translator.alreadyInLanguage, {
+                  language:
+                    displayLanguageName(result.targetLanguage) ||
+                    result.targetLanguage,
+                })}
+              </div>
+            )}
+            <div
+              data-testid="translation-output"
+              className="whitespace-pre-wrap text-[17px] leading-[1.6] text-primary select-text"
+            >
+              {result.text}
+            </div>
+          </div>
+        ) : translating && !showDownloadProgress ? (
+          <div className="text-[17px] leading-[1.6] text-secondary/60">
+            {STRINGS.translator.translating}
+          </div>
+        ) : (
+          <div className="text-[17px] leading-[1.6] text-secondary/45 select-none">
+            {STRINGS.translator.translationPlaceholder}
+          </div>
+        )}
+      </div>
+
+      {result?.text && (
+        <button
+          type="button"
+          aria-label={
+            copied ? STRINGS.translator.copied : STRINGS.translator.copy
+          }
+          title={copied ? STRINGS.translator.copied : STRINGS.translator.copy}
+          onClick={() => void handleCopy()}
+          className="absolute right-3 bottom-3 rounded-md p-1.5 text-secondary/70 opacity-75 transition-opacity hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        >
+          {copied ? (
+            <Check size={15} className="text-accent" />
+          ) : (
+            <Copy size={15} />
+          )}
+        </button>
+      )}
+    </section>
+  );
+}

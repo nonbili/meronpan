@@ -1,0 +1,86 @@
+# Contributing to Meronpan
+
+## Prerequisites
+
+- [Go](https://go.dev) 1.26+
+- [Bun](https://bun.sh) 1.4.4+
+- The [Wails v3 CLI](https://wails.io): `go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
+- On Linux: GTK 3 + WebKitGTK 4.1. Linux Go commands need `-tags gtk3`.
+
+## Develop
+
+```sh
+wails3 task dev
+```
+
+This runs `wails3 dev -port 9246`. Plain `wails3 dev` would use Vite's default
+port 9245, which Meron's dev server already uses, and Wails 3.1.0 has no
+per-project setting for it.
+
+## Build
+
+```sh
+wails3 task build     # frontend + desktop binary in build/bin/
+```
+
+## Test
+
+```sh
+go test -race -tags gtk3 ./...
+cd frontend && bun run format:check && bun run typecheck && bun test
+```
+
+Tests that download real engines or call real agents are opt-in:
+
+| Variable | Test |
+| --- | --- |
+| `MERONPAN_TEST_REAL_BERGAMOT=1` | download Firefox Translations and translate (needs `bun`) |
+| `MERONPAN_TEST_REAL_ARGOS=1` | install the Argos runtime and a model, then translate |
+| `MERONPAN_REAL_AGENT_TEST=1` | translate with installed agents and check their tool lockdown; `MERONPAN_REAL_BACKEND=agy\|claude\|codex` picks one |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| repo root (`package main`) | Wails app: window, tray, single instance, `--background`, command handlers (`commands_*.go`) |
+| `frontend/` | React + TypeScript + Tailwind UI; state in `src/states/` (Legend-State) |
+| `protocol/` | MCP tool names, input/output types, protocol version, problem codes |
+| `server/` | MCP server, the localhost Streamable HTTP service with pairing, and the `Driver` interface |
+| `bergamot/` | Firefox Translations: model registry, downloads, WebView worker bridge, engine selection |
+| `argos/` | Argos Translate: Python runtime install, model downloads, worker |
+| `acp/` | coding agents: `agy` over ACP, Claude Code and Codex through their CLIs, with tools locked down |
+| `textseg/` | hard-wrap aware text segmentation shared by the engines |
+
+## MCP interface
+
+Meronpan serves MCP over Streamable HTTP on `127.0.0.1:43828` (configurable in
+Settings). Clients pair first: `POST /pair` with `{clientName, code}`, where
+`code` is six digits the client shows its user; Meronpan asks the user to
+approve and returns a bearer token for `/mcp`. Requests with an `Origin`
+header, or a `Host` other than localhost, are rejected. Tools and types are in
+[`protocol/protocol.go`](protocol/protocol.go).
+
+## Downloads
+
+Nothing below is bundled; Meronpan downloads it into its state directory when
+first needed.
+
+- **Firefox Translations engine and language detector**, pinned by version and
+  SHA-256 in `bergamot/`: `bergamot-translator.wasm` (v3.0) and
+  `fasttext_wasm.wasm` (v0.1) from Firefox Remote Settings collection
+  `translations-wasm`, and `lid.176.ftz` (v1.0) from
+  `translations-identification-models`, served by
+  `firefox-settings-attachments.cdn.mozilla.net`.
+- **Firefox Translations models**: the registry `db/models.json` and per-pair
+  files from `storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data`,
+  each checked against its `uncompressedHash`.
+- **Argos Translate** (only after the user enables it): Python 3.12 from
+  `astral-sh/python-build-standalone` (pinned release and SHA-256 per
+  platform), hash-pinned binary wheels (`ctranslate2`, `sentencepiece`,
+  `numpy`, `pyyaml`) installed with `pip --require-hashes --only-binary=:all:`,
+  and `.argosmodel` packages listed in the
+  [argospm index](https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json).
+  The index has no checksums, so each package's SHA-256 is recorded on first
+  download (trust on first use).
+
+License notices are in [THIRD_PARTY.md](THIRD_PARTY.md).

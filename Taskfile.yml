@@ -1,0 +1,29 @@
+version: '3'
+
+tasks:
+  # Meron's own `wails3 dev` uses Vite's default port 9245, so meronpan's dev
+  # server runs on 9246 and both apps can be developed side by side. wails3 dev
+  # only takes the port from -port or WAILS_VITE_PORT, so use `wails3 task dev`.
+  dev:
+    cmds:
+      - wails3 dev -port 9246
+
+  build:frontend:
+    dir: frontend
+    cmds:
+      - bun run build
+
+  build:
+    cmds:
+      - '{{if eq .DEV "true"}}mkdir -p frontend/dist && touch frontend/dist/.keep{{else}}bun run --cwd frontend build{{end}}'
+      - '{{if eq OS "windows"}}go build {{if ne .DEV "true"}}-tags "production" {{end}}-o build/bin/meronpan.exe .{{else if eq OS "linux"}}go build -tags "gtk3{{if ne .DEV "true"}} production{{end}}" -o build/bin/meronpan .{{else}}go build {{if ne .DEV "true"}}-tags "production" {{end}}-o build/bin/meronpan .{{end}}'
+
+  run:
+    cmds:
+      - '{{if eq OS "windows"}}build/bin/meronpan.exe{{else}}build/bin/meronpan{{end}}'
+
+  frontend:
+    aliases: [common:dev:frontend]
+    dir: frontend
+    cmds:
+      - bun run dev -- --host 127.0.0.1 --port {{.WAILS_VITE_PORT | default 9246}} --strictPort

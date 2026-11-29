@@ -1,0 +1,64 @@
+import { useEffect } from "react";
+import { useValue } from "@legendapp/state/react";
+import { X } from "lucide-react";
+import { STRINGS } from "../lib/strings";
+import { settingsOpen$ } from "../states/app";
+import { AppearanceSection } from "./settings/AppearanceSection";
+import { ArgosSection } from "./settings/ArgosSection";
+import { ConnectedAppsSection } from "./settings/ConnectedAppsSection";
+import { EngineSection } from "./settings/EngineSection";
+import { OnDeviceLanguagesSection } from "./settings/OnDeviceLanguagesSection";
+
+export function SettingsModal() {
+  const open = useValue(settingsOpen$);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") settingsOpen$.set(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  if (!open) return null;
+
+  const close = () => settingsOpen$.set(false);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={STRINGS.settings.title}
+      onClick={close}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-border bg-surface shadow-xl"
+      >
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+          <h2 className="text-sm font-semibold text-primary">
+            {STRINGS.settings.title}
+          </h2>
+          <button
+            type="button"
+            aria-label={STRINGS.settings.close}
+            onClick={close}
+            className="rounded-lg p-1 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="flex-1 divide-y divide-border overflow-y-auto px-5">
+          <EngineSection />
+          <AppearanceSection />
+          <OnDeviceLanguagesSection />
+          <ArgosSection />
+          <ConnectedAppsSection />
+        </div>
+      </div>
+    </div>
+  );
+}

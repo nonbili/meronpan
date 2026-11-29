@@ -1,0 +1,451 @@
+package bergamot
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+const sampleModelsFixture = `{
+  "generated": "2026-11-30T00:00:00Z",
+  "baseUrl": "https://models.example",
+  "models": {
+    "en-de": [
+      {
+        "architecture": "tiny",
+        "releaseStatus": "Release Android",
+        "sourceLanguage": "en",
+        "targetLanguage": "de",
+        "files": {
+          "model": {"path": "models/en-de/android/model.bin.gz", "uncompressedSize": 100, "uncompressedHash": "aaa"},
+          "lexicalShortlist": {"path": "models/en-de/android/lex.bin.gz"},
+          "vocab": {"path": "models/en-de/android/vocab.spm.gz"}
+        }
+      },
+      {
+        "architecture": "base-memory",
+        "releaseStatus": "Release",
+        "sourceLanguage": "en",
+        "targetLanguage": "de",
+        "files": {
+          "model": {"path": "models/en-de/rel/model.bin.gz", "uncompressedSize": 200, "uncompressedHash": "bbb"},
+          "lexicalShortlist": {"path": "models/en-de/rel/lex.bin.gz"},
+          "vocab": {"path": "models/en-de/rel/vocab.spm.gz"}
+        }
+      },
+      {
+        "architecture": "base",
+        "releaseStatus": "Release Desktop",
+        "sourceLanguage": "en",
+        "targetLanguage": "de",
+        "files": {
+          "model": {"path": "models/en-de/desktop/model.bin.gz", "uncompressedSize": 300, "uncompressedHash": "ccc1111111111111"},
+          "lexicalShortlist": {"path": "models/en-de/desktop/lex.bin.gz"},
+          "vocab": {"path": "models/en-de/desktop/vocab.spm.gz"}
+        }
+      }
+    ],
+    "fr-en": [
+      {
+        "architecture": "base-memory",
+        "releaseStatus": "Release",
+        "sourceLanguage": "fr",
+        "targetLanguage": "en",
+        "files": {
+          "model": {"path": "models/fr-en/r1/model.bin.gz", "uncompressedSize": 250, "uncompressedHash": "ddd1111111111111"},
+          "lexicalShortlist": {"path": "models/fr-en/r1/lex.bin.gz"},
+          "vocab": {"path": "models/fr-en/r1/vocab.spm.gz"}
+        }
+      }
+    ],
+    "en-ja": [
+      {
+        "architecture": "base-memory",
+        "releaseStatus": "Release",
+        "sourceLanguage": "en",
+        "targetLanguage": "ja",
+        "files": {
+          "model": {"path": "models/en-ja/r1/model.bin.gz", "uncompressedSize": 310, "uncompressedHash": "eee1111111111111"},
+          "lexicalShortlist": {"path": "models/en-ja/r1/lex.bin.gz"},
+          "srcVocab": {"path": "models/en-ja/r1/srcvocab.spm.gz"},
+          "trgVocab": {"path": "models/en-ja/r1/trgvocab.spm.gz"}
+        }
+      }
+    ],
+    "en-zh_hant": [
+      {
+        "architecture": "base-memory",
+        "releaseStatus": "Release",
+        "sourceLanguage": "en",
+        "targetLanguage": "zh_hant",
+        "files": {
+          "model": {"path": "models/en-zh_hant/r1/model.bin.gz", "uncompressedSize": 320, "uncompressedHash": "fff1111111111111"},
+          "lexicalShortlist": {"path": "models/en-zh_hant/r1/lex.bin.gz"},
+          "srcVocab": {"path": "models/en-zh_hant/r1/srcvocab.spm.gz"},
+          "trgVocab": {"path": "models/en-zh_hant/r1/trgvocab.spm.gz"}
+        }
+      }
+    ],
+    "en-xx": [
+      {
+        "architecture": "base",
+        "releaseStatus": "Nightly",
+        "sourceLanguage": "en",
+        "targetLanguage": "xx",
+        "files": {
+          "model": {"path": "models/en-xx/n1/model.bin.gz", "uncompressedSize": 100, "uncompressedHash": "999"},
+          "lexicalShortlist": {"path": "models/en-xx/n1/lex.bin.gz"},
+          "vocab": {"path": "models/en-xx/n1/vocab.spm.gz"}
+        }
+      }
+    ]
+  }
+}`
+
+func TestParseRegistryAndPairPlanning(t *testing.T) {
+	reg, err := ParseRegistry([]byte(sampleModelsFixture), "")
+	if err != nil {
+		t.Fatalf("ParseRegistry: %v", err)
+	}
+	if _, ok := reg.Pairs["en-xx"]; ok {
+		t.Fatalf("Nightly model en-xx must not be included")
+	}
+	// Prefer Release Desktop over Release for en-de.
+	enDe, ok := reg.Pairs["en-de"]
+	if !ok || enDe.ReleaseStatus != "Release Desktop" || enDe.Architecture != "base" {
+		t.Fatalf("expected Release Desktop for en-de, got %+v", enDe)
+	}
+
+	// Direct pair with split vocab (en-ja).
+	plan, err := reg.PlanPair("en-US", "ja")
+	if err != nil || len(plan) != 1 || plan[0].PairKey != "en-ja" || plan[0].Files.SrcVocab == nil {
+		t.Fatalf("unexpected en->ja plan: %+v, err=%v", plan, err)
+	}
+
+	// Direct pair with zh_hant canonicalization.
+	plan, err = reg.PlanPair("en", "zh-TW")
+	if err != nil || len(plan) != 1 || plan[0].PairKey != "en-zh-Hant" {
+		t.Fatalf("unexpected en->zh-TW plan: %+v, err=%v", plan, err)
+	}
+
+	// Pivot through English (fr -> de => fr-en + en-de).
+	plan, err = reg.PlanPair("fr", "de")
+	if err != nil || len(plan) != 2 || plan[0].PairKey != "fr-en" || plan[1].PairKey != "en-de" {
+		t.Fatalf("unexpected fr->de pivot plan: %+v, err=%v", plan, err)
+	}
+
+	// Unsupported pair.
+	if _, err := reg.PlanPair("ja", "de"); !errors.Is(err, ErrUnsupportedLanguage) {
+		t.Fatalf("expected ErrUnsupportedLanguage for ja->de, got %v", err)
+	}
+
+	targets := reg.SupportedTargetLanguages()
+	wantTargets := []string{"de", "en", "ja", "zh-Hant"}
+	if !slices.Equal(targets, wantTargets) {
+		t.Fatalf("SupportedTargetLanguages = %v, want %v", targets, wantTargets)
+	}
+}
+
+func gzipBytes(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	if _, err := gz.Write(raw); err != nil {
+		t.Fatalf("gzip write: %v", err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatalf("gzip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func sha256Hex(raw []byte) string {
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
+	modelV1 := []byte("fake-bergamot-model-v1-payload-bytes")
+	modelV2 := []byte("fake-bergamot-model-v2-retrained-bytes")
+	lexBytes := []byte("fake-lex-shortlist")
+	vocabBytes := []byte("fake-vocab-spm")
+	bgWasm := []byte("fake-bergamot-wasm")
+	ftWasm := []byte("fake-fasttext-wasm")
+	lidModel := []byte("fake-lid-ftz")
+
+	var mu sync.Mutex
+	corruptModel := false
+	currentModel := modelV1
+	currentHash := sha256Hex(modelV1)
+
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		cm := currentModel
+		ch := currentHash
+		corrupt := corruptModel
+		mu.Unlock()
+
+		switch r.URL.Path {
+		case "/db/models.json":
+			doc := map[string]any{
+				"generated": "2026-11-30T00:00:00Z",
+				"baseUrl":   srvURL,
+				"models": map[string]any{
+					"en-de": []map[string]any{{
+						"architecture":   "base",
+						"releaseStatus":  "Release Desktop",
+						"sourceLanguage": "en",
+						"targetLanguage": "de",
+						"files": map[string]any{
+							"model":            map[string]any{"path": "models/en-de/model.bin.gz", "uncompressedSize": len(cm), "uncompressedHash": ch},
+							"lexicalShortlist": map[string]any{"path": "models/en-de/lex.bin.gz"},
+							"vocab":            map[string]any{"path": "models/en-de/vocab.spm.gz"},
+						},
+					}},
+				},
+			}
+			_ = json.NewEncoder(w).Encode(doc)
+		case "/models/en-de/model.bin.gz":
+			if corrupt {
+				_, _ = w.Write(gzipBytes(t, []byte("corrupted-bytes")))
+				return
+			}
+			_, _ = w.Write(gzipBytes(t, cm))
+		case "/models/en-de/lex.bin.gz":
+			_, _ = w.Write(gzipBytes(t, lexBytes))
+		case "/models/en-de/vocab.spm.gz":
+			_, _ = w.Write(gzipBytes(t, vocabBytes))
+		case "/rs/buckets/main/collections/translations-wasm/records":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{
+					{"name": bergamotWasmRecordName, "version": bergamotWasmRecordVersion, "attachment": map[string]any{"location": "att/bergamot.wasm", "hash": sha256Hex(bgWasm), "size": len(bgWasm)}},
+					{"name": fasttextWasmRecordName, "version": fasttextWasmRecordVersion, "attachment": map[string]any{"location": "att/fasttext.wasm", "hash": sha256Hex(ftWasm), "size": len(ftWasm)}},
+				},
+			})
+		case "/rs/buckets/main/collections/translations-identification-models/records":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": []map[string]any{
+					{"name": lidModelRecordName, "version": lidModelRecordVersion, "attachment": map[string]any{"location": "att/lid.ftz", "hash": sha256Hex(lidModel), "size": len(lidModel)}},
+				},
+			})
+		case "/att/bergamot.wasm":
+			_, _ = w.Write(bgWasm)
+		case "/att/fasttext.wasm":
+			_, _ = w.Write(ftWasm)
+		case "/att/lid.ftz":
+			_, _ = w.Write(lidModel)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	srvURL = srv.URL
+	defer srv.Close()
+
+	stateDir := t.TempDir()
+
+	// 0. Swapped Remote Settings record hash is refused even though the server's
+	// payload matches the record's own hash (default pinned hashes don't match fake bytes).
+	unpinnedStore := NewStore(StoreOptions{
+		StateDir:           t.TempDir(),
+		ModelsBaseURL:      srv.URL,
+		RemoteSettingsURL:  srv.URL + "/rs",
+		AttachmentsBaseURL: srv.URL + "/",
+		HTTPClient:         srv.Client(),
+	})
+	if _, err := unpinnedStore.EnsureRuntime(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "remote settings hash mismatch") {
+		t.Fatalf("expected pinned runtime hash rejection for swapped record, got %v", err)
+	}
+
+	store := NewStore(StoreOptions{
+		StateDir:           stateDir,
+		ModelsBaseURL:      srv.URL,
+		RemoteSettingsURL:  srv.URL + "/rs",
+		AttachmentsBaseURL: srv.URL + "/",
+		HTTPClient:         srv.Client(),
+		PinnedRuntimeHashes: &RuntimeHashes{
+			BergamotWasm: sha256Hex(bgWasm),
+			FastTextWasm: sha256Hex(ftWasm),
+			LIDModel:     sha256Hex(lidModel),
+		},
+	})
+
+	// 1. Runtime download + progress
+	var rtProgressCalls int
+	rt, err := store.EnsureRuntime(t.Context(), func(done, total float64) {
+		if done > 0 && total > 0 {
+			rtProgressCalls++
+		}
+	})
+	if err != nil {
+		t.Fatalf("EnsureRuntime: %v", err)
+	}
+	if rtProgressCalls == 0 || rt.BergamotWasm == "" {
+		t.Fatalf("expected runtime progress and paths, got calls=%d rt=%+v", rtProgressCalls, rt)
+	}
+
+	// 2. Hash mismatch fails cleanly and leaves no final model.bin on disk
+	reg, err := store.Registry(t.Context())
+	if err != nil {
+		t.Fatalf("Registry: %v", err)
+	}
+	mu.Lock()
+	corruptModel = true
+	mu.Unlock()
+	if _, err := store.EnsurePair(t.Context(), reg.Pairs["en-de"], nil); err == nil || !strings.Contains(err.Error(), "sha256 mismatch") {
+		t.Fatalf("expected sha256 mismatch error, got %v", err)
+	}
+	if len(store.ListDownloadedPairs()) != 0 {
+		t.Fatalf("corrupted download must not leave a downloadable pair on disk")
+	}
+
+	// 3. Valid download succeeds with progress
+	mu.Lock()
+	corruptModel = false
+	mu.Unlock()
+	var pairProgress int
+	pf1, err := store.EnsurePair(t.Context(), reg.Pairs["en-de"], func(done, total float64) {
+		if done > 0 && total > 0 {
+			pairProgress++
+		}
+	})
+	if err != nil {
+		t.Fatalf("EnsurePair v1: %v", err)
+	}
+	if pairProgress == 0 || pf1.VersionKey != sha256Hex(modelV1)[:16] {
+		t.Fatalf("unexpected v1 pair: calls=%d pf=%+v", pairProgress, pf1)
+	}
+
+	// 4. Superseded version cleanup when registry updates to v2
+	mu.Lock()
+	currentModel = modelV2
+	currentHash = sha256Hex(modelV2)
+	mu.Unlock()
+	reg2, err := store.RefreshRegistry(t.Context())
+	if err != nil {
+		t.Fatalf("RefreshRegistry: %v", err)
+	}
+	pf2, err := store.EnsurePair(t.Context(), reg2.Pairs["en-de"], nil)
+	if err != nil {
+		t.Fatalf("EnsurePair v2: %v", err)
+	}
+	if pf2.VersionKey != sha256Hex(modelV2)[:16] {
+		t.Fatalf("expected v2 version key, got %+v", pf2)
+	}
+	oldDir := filepath.Join(store.RootDir(), "pairs", "en-de", pf1.VersionKey)
+	if _, err := os.Stat(oldDir); !os.IsNotExist(err) {
+		t.Fatalf("expected old version dir %s to be cleaned up", oldDir)
+	}
+
+	// 5. Offline mode: shut down HTTP server, create fresh Store on same stateDir -> still works!
+	srv.Close()
+	offlineStore := NewStore(StoreOptions{
+		StateDir:           stateDir,
+		ModelsBaseURL:      srv.URL,
+		RemoteSettingsURL:  srv.URL + "/rs",
+		AttachmentsBaseURL: srv.URL + "/",
+	})
+	if _, err := offlineStore.EnsureRuntime(t.Context(), nil); err != nil {
+		t.Fatalf("offline EnsureRuntime failed: %v", err)
+	}
+	offlineReg, err := offlineStore.Registry(t.Context())
+	if err != nil {
+		t.Fatalf("offline Registry failed: %v", err)
+	}
+	if _, err := offlineStore.EnsurePair(t.Context(), offlineReg.Pairs["en-de"], nil); err != nil {
+		t.Fatalf("offline EnsurePair failed: %v", err)
+	}
+
+	// 6. AssetHandler serves files safely and blocks traversal
+	handler := AssetHandler(offlineStore)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, AssetPrefix+rt.BergamotWasm, nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/wasm" {
+		t.Fatalf("AssetHandler wasm: code=%d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	recTrav := httptest.NewRecorder()
+	handler.ServeHTTP(recTrav, httptest.NewRequest(http.MethodGet, AssetPrefix+"../models.json", nil))
+	if recTrav.Code == http.StatusOK {
+		t.Fatalf("AssetHandler must block path traversal")
+	}
+}
+
+func TestPairsOverviewDiskUsageBreakdown(t *testing.T) {
+	stateDir := t.TempDir()
+	store := NewStore(StoreOptions{StateDir: stateDir})
+	rtDir := filepath.Join(store.RootDir(), "runtime")
+	_ = os.MkdirAll(rtDir, 0o700)
+	_ = os.WriteFile(filepath.Join(rtDir, "bergamot-translator.wasm"), make([]byte, 5000), 0o600)
+	_ = os.WriteFile(filepath.Join(rtDir, "fasttext_wasm.wasm"), make([]byte, 2000), 0o600)
+	_ = os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), make([]byte, 3000), 0o600)
+	_ = os.WriteFile(filepath.Join(rtDir, "runtime-meta.json"), []byte(`{}`), 0o600)
+	_ = os.WriteFile(filepath.Join(store.RootDir(), "models.json"), []byte(sampleModelsFixture), 0o600)
+
+	verDir := filepath.Join(store.RootDir(), "pairs", "fr-en", "ddd1111111111111")
+	_ = os.MkdirAll(verDir, 0o700)
+	_ = os.WriteFile(filepath.Join(verDir, "model.bin"), make([]byte, 10000), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "lex.bin"), make([]byte, 1000), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "vocab.spm"), make([]byte, 500), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "meta.json"), []byte(`{"pairKey":"fr-en","sourceLanguage":"fr","targetLanguage":"en","architecture":"base-memory","uncompressedHash":"ddd1111111111111","sizeBytes":11500}`), 0o600)
+
+	eng := NewEngine(EngineOptions{Store: store})
+	defer func() { _ = eng.Close() }()
+
+	ov, err := eng.PairsOverview(t.Context())
+	if err != nil {
+		t.Fatalf("PairsOverview: %v", err)
+	}
+	wantRuntime := int64(5000 + 2000 + 3000 + 2)
+	if !ov.RuntimeDownloaded || ov.RuntimeDiskBytes != wantRuntime {
+		t.Fatalf("RuntimeDownloaded=%v RuntimeDiskBytes=%d, want true/%d", ov.RuntimeDownloaded, ov.RuntimeDiskBytes, wantRuntime)
+	}
+	if ov.ModelsDiskBytes != 11500 {
+		t.Fatalf("ModelsDiskBytes=%d, want 11500", ov.ModelsDiskBytes)
+	}
+	if ov.TotalDiskBytes != ov.RuntimeDiskBytes+ov.ModelsDiskBytes {
+		t.Fatalf("TotalDiskBytes=%d, want %d", ov.TotalDiskBytes, ov.RuntimeDiskBytes+ov.ModelsDiskBytes)
+	}
+}
+
+func TestPairsOverviewOfflineSurfacesDownloadedAndLoadError(t *testing.T) {
+	stateDir := t.TempDir()
+	// Unreachable models URL and no cached models.json.
+	store := NewStore(StoreOptions{
+		StateDir:      stateDir,
+		ModelsBaseURL: "http://127.0.0.1:1",
+	})
+	verDir := filepath.Join(store.RootDir(), "pairs", "fr-en", "ddd1111111111111")
+	_ = os.MkdirAll(verDir, 0o700)
+	_ = os.WriteFile(filepath.Join(verDir, "model.bin"), make([]byte, 1024), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "lex.bin"), make([]byte, 512), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "vocab.spm"), make([]byte, 256), 0o600)
+	_ = os.WriteFile(filepath.Join(verDir, "meta.json"), []byte(`{"pairKey":"fr-en","sourceLanguage":"fr","targetLanguage":"en","architecture":"base-memory","uncompressedHash":"ddd1111111111111","sizeBytes":1792}`), 0o600)
+
+	eng := NewEngine(EngineOptions{Store: store})
+	defer func() { _ = eng.Close() }()
+
+	ov, err := eng.PairsOverview(t.Context())
+	if err != nil {
+		t.Fatalf("PairsOverview offline returned error: %v", err)
+	}
+	if ov.LoadError == "" {
+		t.Fatalf("expected non-empty LoadError when models.json fetch fails offline")
+	}
+	if len(ov.Pairs) != 1 || ov.Pairs[0].PairKey != "fr-en" || !ov.Pairs[0].Downloaded {
+		t.Fatalf("expected already-downloaded fr-en pair surfaced offline, got %+v", ov.Pairs)
+	}
+}
+
+// A short text like "hi" can't be detected confidently; with an explicit
+// source language Bergamot must skip detection and translate anyway.
