@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nonbili/meronpan/protocol"
 	meronpan "github.com/nonbili/meronpan/server"
 )
 
@@ -345,4 +346,70 @@ func TestHTTPSetPortRecoversFromBusyPortWithoutRestart(t *testing.T) {
 		t.Fatalf("new port not accepting connections: %v", err)
 	}
 	_ = conn.Close()
+}
+
+func TestHTTPIdentityEndpoint(t *testing.T) {
+	svc := meronpan.NewHTTPService(meronpan.HTTPOptions{
+		StateDir: t.TempDir(),
+		ServerOptions: meronpan.Options{
+			Version: "0.1.0",
+		},
+	})
+	defer func() { _ = svc.Stop() }()
+
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := free.Addr().(*net.TCPAddr).Port
+	_ = free.Close()
+
+	if err := svc.SetPort(port); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	baseURL := "http://127.0.0.1:" + strconv.Itoa(port)
+
+	resp, err := http.Get(baseURL + "/meronpan")
+	if err != nil {
+		t.Fatalf("GET /meronpan: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /meronpan status = %d, want 200", resp.StatusCode)
+	}
+	var body map[string]string
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode /meronpan: %v", err)
+	}
+	if body["app"] != "meronpan" || body["version"] != "0.1.0" || body["protocolVersion"] != protocol.ProtocolVersion {
+		t.Fatalf("unexpected /meronpan body: %+v", body)
+	}
+
+	// Non-GET rejected with 405.
+	postResp, err := http.Post(baseURL+"/meronpan", "application/json", nil)
+	if err != nil {
+		t.Fatalf("POST /meronpan: %v", err)
+	}
+	_ = postResp.Body.Close()
+	if postResp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /meronpan status = %d, want 405", postResp.StatusCode)
+	}
+
+	// Browser Origin header rejected with 403.
+	req, err := http.NewRequest(http.MethodGet, baseURL+"/meronpan", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://evil.example")
+	originResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("GET /meronpan with Origin: %v", err)
+	}
+	_ = originResp.Body.Close()
+	if originResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("Origin status = %d, want 403", originResp.StatusCode)
+	}
 }

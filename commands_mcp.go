@@ -39,6 +39,7 @@ func (a *App) handleMCPCommand(command string, payload map[string]any) (any, err
 		if err != nil {
 			return status, err
 		}
+		a.writeDiscoveryFile(status.Port)
 		return status, nil
 
 	case "mcp.revokeClient":

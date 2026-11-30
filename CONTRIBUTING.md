@@ -83,9 +83,17 @@ Tests that download real engines or call real agents are opt-in:
 Meronpan serves MCP over Streamable HTTP on `127.0.0.1:43828` (configurable in
 Settings). Clients pair first: `POST /pair` with `{clientName, code}`, where
 `code` is six digits the client shows its user; Meronpan asks the user to
-approve and returns a bearer token for `/mcp`. Requests with an `Origin`
-header, or a `Host` other than localhost, are rejected. Tools and types are in
+approve and returns a bearer token for `/mcp`. `GET /meronpan` is an
+unauthenticated identity endpoint returning `{app, version, protocolVersion}`
+(no secrets) so clients can confirm that Meronpan — not another local service —
+is listening on the port. Requests with an `Origin` header, or a `Host` other
+than localhost, are rejected across all endpoints. Tools and types are in
 [`protocol/protocol.go`](protocol/protocol.go).
+
+On startup (except `wails3 dev`) and whenever the MCP port changes, Meronpan
+atomically writes `<os.UserConfigDir()>/meronpan/app.json` (`0644`) with
+`{executable, port, version, protocolVersion}` so companion apps like Meron can
+discover its binary and configured port automatically.
 
 ## Downloads
 

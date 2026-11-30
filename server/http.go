@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nonbili/meronpan/protocol"
 )
 
 const (
@@ -241,6 +243,8 @@ func (s *HTTPService) Handler() http.Handler {
 		}
 
 		switch r.URL.Path {
+		case "/meronpan":
+			s.handleIdentity(w, r)
 		case "/pair":
 			s.handlePair(w, r)
 		case "/mcp":
@@ -269,6 +273,20 @@ func (s *HTTPService) allowedHost(host string) bool {
 	}
 	lower := strings.ToLower(h)
 	return lower == "127.0.0.1" || lower == "localhost" || lower == "::1"
+}
+
+func (s *HTTPService) handleIdentity(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{
+		"app":             "meronpan",
+		"version":         s.serverOpts.Version,
+		"protocolVersion": protocol.ProtocolVersion,
+	})
 }
 
 func (s *HTTPService) handleMCP(w http.ResponseWriter, r *http.Request, mcpHandler http.Handler) {

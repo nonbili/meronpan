@@ -247,6 +247,7 @@ func (a *App) Startup(ctx context.Context) {
 	// Port bind errors are recorded in svc.Status().Error for the UI rather
 	// than silently picking a random port.
 	_ = svc.Start()
+	a.writeDiscoveryFile(svc.Status().Port)
 }
 
 func (a *App) Shutdown() {
