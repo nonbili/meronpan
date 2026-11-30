@@ -23,6 +23,33 @@ per-project setting for it.
 wails3 task build     # frontend + desktop binary in build/bin/
 ```
 
+`wails3 task build` delegates to `scripts/build-desktop.ts`. You can also call
+the script directly for release artifacts:
+
+```sh
+bun scripts/build-desktop.ts -platform linux/amd64
+bun scripts/build-desktop.ts -platform darwin/arm64      # also supports darwin/amd64, darwin/universal
+bun scripts/build-desktop.ts -platform windows/amd64 -nsis
+```
+
+## Releases
+
+Pushing a `v*` tag (matching `info.productVersion` in `wails.json`) or running
+the **Release** workflow manually builds and publishes artifacts for Linux
+(`.tar.gz`, `.AppImage`, `.AppImage.zsync`), macOS (`.dmg` for `amd64` and
+`arm64`), and Windows (`-portable.zip`, NSIS installer `.exe`).
+
+macOS signing and notarization use the following repository secrets (when
+omitted, the workflow warns and produces unsigned DMGs):
+
+| Secret | Purpose |
+| --- | --- |
+| `CSC_LINK` | Base64-encoded Developer ID Application `.p12` certificate (or URL/path) |
+| `CSC_KEY_PASSWORD` | Password for the `.p12` certificate |
+| `APPLE_ID` | Apple ID email for `xcrun notarytool` |
+| `APPLE_TEAM_ID` | Apple Developer Team ID (used for signing identity and notarization) |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for `xcrun notarytool` |
+
 ## Test
 
 ```sh

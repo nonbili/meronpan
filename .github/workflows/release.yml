@@ -1,0 +1,325 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.artifact }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux/amd64
+            artifact: meronpan-linux-amd64
+            tags: 'gtk3'
+          - os: windows-latest
+            platform: windows/amd64
+            artifact: meronpan-windows-amd64
+            tags: ''
+          - os: macos-15-intel
+            platform: darwin/amd64
+            artifact: meronpan-darwin-amd64
+            tags: ''
+          - os: macos-15
+            platform: darwin/arm64
+            artifact: meronpan-darwin-arm64
+            tags: ''
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner's default Xcode (16.4) links the macOS 15 SDK, and macOS 26+
+      # shows apps linked against an older SDK in the previous design (flat
+      # traffic lights, smaller window corners). Xcode 26 is installed on the
+      # macos-15 images but not selected by default.
+      - name: select Xcode 26
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          set -euo pipefail
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$XCODE" ] || { echo "no Xcode 26 on this runner"; ls -d /Applications/Xcode*; exit 1; }
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun --show-sdk-version
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: install linux deps
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            libgtk-3-dev \
+            libwebkit2gtk-4.1-dev \
+            pkg-config \
+            libfuse2 \
+            imagemagick
+
+      - name: install wails
+        shell: bash
+        run: go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+      # ---------------------------------------------------------------- macOS
+      - name: import mac signing cert
+        if: startsWith(matrix.os, 'macos')
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CSC_LINK:-}" ]; then
+            echo "CSC_LINK not set — skipping signing cert import"
+            exit 0
+          fi
+          CERTIFICATE_P12="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security default-keychain -s "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+
+          case "$CSC_LINK" in
+            http://*|https://*) curl -fsSL "$CSC_LINK" -o "$CERTIFICATE_P12" ;;
+            file://*)           cp "${CSC_LINK#file://}" "$CERTIFICATE_P12" ;;
+            *)                  printf '%s' "$CSC_LINK" | base64 -D > "$CERTIFICATE_P12" ;;
+          esac
+
+          security import "$CERTIFICATE_P12" -k "$KEYCHAIN_PATH" -P "$CSC_KEY_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+      - name: install NSIS
+        if: startsWith(matrix.os, 'windows')
+        shell: pwsh
+        run: |
+          # The community feed times out now and then, and choco still exits 0
+          # when it does, so retry and check for makensis ourselves rather
+          # than let the build silently skip the installer.
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          foreach ($attempt in 1..4) {
+            choco install nsis --no-progress -y
+            if (Test-Path $makensis) { break }
+            if ($attempt -eq 4) { throw "NSIS install failed after $attempt attempts" }
+            Start-Sleep -Seconds (30 * $attempt)
+          }
+          # choco updates the machine PATH, but the running job won't pick that up
+          # in later steps; expose makensis to the build step explicitly.
+          "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: build wails app
+        shell: bash
+        run: |
+          set -euo pipefail
+          # -nsis produces a traditional installer (Start-menu shortcut,
+          # uninstaller) alongside the portable exe; it is only valid on Windows.
+          extra=""
+          if [[ "${{ matrix.os }}" == windows* ]]; then extra="-nsis"; fi
+          bun scripts/build-desktop.ts -platform ${{ matrix.platform }} -tags "${{ matrix.tags }}" $extra
+
+      - name: package macOS dmg
+        if: startsWith(matrix.os, 'macos')
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APP_PATH="build/bin/meronpan.app"
+          DMG_ROOT="$RUNNER_TEMP/dmg-root"
+          DMG_PATH="dist/${{ matrix.artifact }}.dmg"
+          mkdir -p dist
+          rm -rf "$DMG_ROOT" && mkdir -p "$DMG_ROOT"
+
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -n "${TEAM_ID:-}" ]; then
+            SIGNING_IDENTITY="Developer ID Application: Nonbili Inc. ($TEAM_ID)"
+            codesign --force --options runtime --timestamp \
+              --entitlements build/darwin/Entitlements.plist \
+              --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" "$APP_PATH"
+            codesign --verify --deep --strict --verbose=4 "$APP_PATH"
+          else
+            echo "::warning::macOS signing secrets not set — producing an unsigned DMG"
+          fi
+
+          ditto "$APP_PATH" "$DMG_ROOT/Meronpan.app"
+          ln -s /Applications "$DMG_ROOT/Applications"
+          # Automatic image sizing can leave too little room for the app and
+          # filesystem metadata. Use HFS+ with 25% headroom plus 64 MiB.
+          PAYLOAD_KB=$(du -sk "$DMG_ROOT" | awk '{print $1}')
+          DMG_SIZE_KB=$((PAYLOAD_KB + PAYLOAD_KB / 4 + 65536))
+          df -h "$DMG_ROOT" dist
+          hdiutil create -volname "Meronpan" -fs HFS+ -size "${DMG_SIZE_KB}k" \
+            -srcfolder "$DMG_ROOT" -ov -format UDZO "$DMG_PATH"
+
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -n "${TEAM_ID:-}" ]; then
+            SIGNING_IDENTITY="Developer ID Application: Nonbili Inc. ($TEAM_ID)"
+            codesign --force --timestamp --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" "$DMG_PATH"
+            codesign --verify --verbose=4 "$DMG_PATH"
+            if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]; then
+              xcrun notarytool submit "$DMG_PATH" --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$TEAM_ID" --wait
+              # staple and validate round-trip to Apple's CloudKit, which drops
+              # connections often on Intel runners; retry transient failures
+              for step in staple validate; do
+                for attempt in 1 2 3 4 5; do
+                  if xcrun stapler "$step" "$DMG_PATH"; then
+                    break
+                  fi
+                  if [ "$attempt" = 5 ]; then
+                    exit 1
+                  fi
+                  echo "stapler $step failed (attempt $attempt), retrying in 20s"
+                  sleep 20
+                done
+              done
+            else
+              echo "::warning::notarization secrets not set — skipping notarization"
+            fi
+          fi
+
+      # ---------------------------------------------------------------- Linux
+      - name: package linux tarball
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tar -C build/bin -czf "dist/${{ matrix.artifact }}.tar.gz" meronpan
+
+      - name: resize appicon for Linux
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          convert build/appicon.png -resize 512x512 build/appicon_512.png
+
+      - name: package linux AppImage
+        if: startsWith(matrix.os, 'ubuntu')
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          LDAI_OUTPUT: dist/${{ matrix.artifact }}.AppImage
+          # Embedding update information makes the AppImage self-describing for
+          # AppImageUpdate, AppImageLauncher, AM and friends, and makes
+          # appimagetool emit the matching .zsync file so those tools can pull
+          # only the changed blocks.
+          LDAI_UPDATE_INFORMATION: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|${{ matrix.artifact }}.AppImage.zsync
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          base="https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous"
+          aibase="https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous"
+          curl -fsSL -o linuxdeploy "$base/linuxdeploy-x86_64.AppImage"
+          curl -fsSL -o linuxdeploy-plugin-appimage "$aibase/linuxdeploy-plugin-appimage-x86_64.AppImage"
+          chmod +x linuxdeploy linuxdeploy-plugin-appimage
+
+          rm -rf AppDir && mkdir -p AppDir/usr/bin
+          cp build/bin/meronpan AppDir/usr/bin/meronpan
+          ./linuxdeploy --appdir AppDir \
+            --executable AppDir/usr/bin/meronpan \
+            --desktop-file build/linux/meronpan.desktop \
+            --icon-file build/appicon_512.png \
+            --icon-filename meronpan
+
+          # Ship no libraries: the app uses the host's GTK and WebKit.
+          # A bundled libwebkit2gtk cannot work off Debian/Ubuntu because it
+          # spawns its helper processes from a distro-compiled path, and keeping
+          # GTK/glib without WebKit breaks symbol resolution against host WebKit.
+          rm -rf AppDir/usr/lib && mkdir -p AppDir/usr/lib
+
+          # linuxdeploy re-resolves dependencies whenever it touches an AppDir,
+          # so package via the plugin directly to keep usr/lib empty.
+          ./linuxdeploy-plugin-appimage --appdir AppDir
+
+          # appimagetool drops the .zsync in the working directory rather than
+          # beside the image, so move it into dist/ to get it released next to
+          # the AppImage.
+          zsync="dist/${{ matrix.artifact }}.AppImage.zsync"
+          if [ ! -f "$zsync" ]; then
+            stray=$(ls ./*.AppImage.zsync 2>/dev/null | head -1 || true)
+            if [ -z "$stray" ]; then
+              echo "AppImage built without a .zsync file — update information was not embedded" >&2
+              exit 1
+            fi
+            mv "$stray" "$zsync"
+          fi
+
+      # -------------------------------------------------------------- Windows
+      - name: package windows zip
+        if: startsWith(matrix.os, 'windows')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          7z a "dist/${{ matrix.artifact }}-portable.zip" ./build/bin/meronpan.exe
+
+      - name: stage windows installer
+        if: startsWith(matrix.os, 'windows')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # The desktop builder emits build/bin/<name>-<arch>-installer.exe
+          installer=$(ls build/bin/*installer.exe)
+          cp "$installer" "dist/${{ matrix.artifact }}.exe"
+
+      # --------------------------------------------------------------- upload
+      - name: upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: resolve tag
+        run: |
+          set -euo pipefail
+          VER=$(jq -r '.info.productVersion' wails.json)
+          WAILS_TAG="v$VER"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "TAG=$WAILS_TAG" >> "$GITHUB_ENV"
+          else
+            if [ "$GITHUB_REF_NAME" != "$WAILS_TAG" ]; then
+              echo "Tag $GITHUB_REF_NAME does not match wails.json version $WAILS_TAG."
+              exit 1
+            fi
+            echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
+
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          make_latest: true
+          generate_release_notes: true
+          files: dist/*

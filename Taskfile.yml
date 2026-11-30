@@ -15,12 +15,11 @@ tasks:
 
   build:
     cmds:
-      - '{{if eq .DEV "true"}}mkdir -p frontend/dist && touch frontend/dist/.keep{{else}}bun run --cwd frontend build{{end}}'
-      - '{{if eq OS "windows"}}go build {{if ne .DEV "true"}}-tags "production" {{end}}-o build/bin/meronpan.exe .{{else if eq OS "linux"}}go build -tags "gtk3{{if ne .DEV "true"}} production{{end}}" -o build/bin/meronpan .{{else}}go build {{if ne .DEV "true"}}-tags "production" {{end}}-o build/bin/meronpan .{{end}}'
+      - 'bun scripts/build-desktop.ts{{if eq .DEV "true"}} --dev{{end}}{{if .EXTRA_TAGS}} -tags "{{.EXTRA_TAGS}}"{{end}}'
 
   run:
     cmds:
-      - '{{if eq OS "windows"}}build/bin/meronpan.exe{{else}}build/bin/meronpan{{end}}'
+      - '{{if eq OS "darwin"}}build/bin/meronpan.app/Contents/MacOS/meronpan{{else if eq OS "windows"}}build/bin/meronpan.exe{{else}}build/bin/meronpan{{end}}'
 
   frontend:
     aliases: [common:dev:frontend]

@@ -1,4 +1,10 @@
 /build/bin/
+/build/appicon_512.png
+/build/windows/*.generated.*
+/build/windows/icon.ico
+/build/windows/MicrosoftEdgeWebview2Setup.exe
+/dist/
+wails_windows_*.syso
 /frontend/dist/
 /frontend/node_modules/
 *.test
