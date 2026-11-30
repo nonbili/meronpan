@@ -1,6 +1,6 @@
 import { useValue } from "@legendapp/state/react";
 import { Loader2, Lock } from "lucide-react";
-import { displayEngineName, formatString, STRINGS } from "../lib/strings";
+import { displayEngineName, useTranslation } from "../lib/i18n";
 import {
   backends$,
   resolveEffectiveBackend,
@@ -17,6 +17,7 @@ import {
 import { EngineMenu } from "./EngineMenu";
 
 export function BottomBar() {
+  const { t } = useTranslation();
   const backends = useValue(backends$);
   const selectedEngine = useValue(selectedEngine$);
   const sourceText = useValue(sourceText$);
@@ -52,16 +53,16 @@ export function BottomBar() {
         {effectiveBackend &&
           (effectiveBackend.onDevice ? (
             <span
-              title={STRINGS.translator.staysOnDevice}
-              aria-label={STRINGS.translator.staysOnDevice}
+              title={t("translator.staysOnDevice")}
+              aria-label={t("translator.staysOnDevice")}
               className="inline-flex items-center text-secondary/70"
             >
               <Lock size={12} />
             </span>
           ) : (
             <span className="truncate text-xs text-secondary">
-              {formatString(STRINGS.translator.sentToEngine, {
-                engine: displayEngineName(effectiveBackend),
+              {t("translator.sentToEngine", {
+                engine: displayEngineName(effectiveBackend, t),
               })}
             </span>
           ))}
@@ -76,7 +77,7 @@ export function BottomBar() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-primary hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               <Loader2 size={13} className="animate-spin text-accent" />
-              <span>{STRINGS.translator.cancel}</span>
+              <span>{t("translator.cancel")}</span>
             </button>
           ) : (
             <button
@@ -85,7 +86,7 @@ export function BottomBar() {
               onClick={() => void runTranslation()}
               className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-label transition-colors hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {STRINGS.translator.translate}
+              {t("translator.translate")}
             </button>
           )
         ) : translating && !showDownloadProgress ? (
@@ -95,7 +96,7 @@ export function BottomBar() {
             className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-secondary hover:bg-hover hover:text-primary cursor-pointer"
           >
             <Loader2 size={12} className="animate-spin text-accent" />
-            <span>{STRINGS.translator.cancel}</span>
+            <span>{t("translator.cancel")}</span>
           </button>
         ) : null}
       </div>

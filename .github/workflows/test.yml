@@ -27,6 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - name: Validate and generate localization catalogs
+        run: |
+          bun scripts/i18n/catalog.ts validate
+          bun scripts/i18n/catalog.ts generate
       - run: bun install --frozen-lockfile
         working-directory: frontend
       - run: bun run format:check

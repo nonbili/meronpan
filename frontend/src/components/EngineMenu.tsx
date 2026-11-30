@@ -3,9 +3,8 @@ import { Check, ChevronDown } from "lucide-react";
 import {
   displayEngineName,
   engineUnavailableHint,
-  formatString,
-  STRINGS,
-} from "../lib/strings";
+  useTranslation,
+} from "../lib/i18n";
 import { type BackendInfo, resolveEffectiveBackend } from "../states/engines";
 
 interface EngineMenuProps {
@@ -25,8 +24,10 @@ export function EngineMenu({
   fullWidth = false,
   placement = "bottom",
   id,
-  ariaLabel = STRINGS.translator.selectEngine,
+  ariaLabel,
 }: EngineMenuProps) {
+  const { t } = useTranslation();
+  const resolvedAriaLabel = ariaLabel ?? t("translator.selectEngine");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -54,19 +55,19 @@ export function EngineMenu({
   const effective = resolveEffectiveBackend(backends, selectedEngine);
   const firstAvailable = backends.find((b) => b.available);
   const buttonLabel = !effective
-    ? STRINGS.translator.noEngineAvailable
+    ? t("translator.noEngineAvailable")
     : selectedEngine
-      ? displayEngineName(effective)
-      : formatString(STRINGS.translator.automaticEngineWith, {
-          engine: displayEngineName(effective),
+      ? displayEngineName(effective, t)
+      : t("translator.automaticEngineWith", {
+          engine: displayEngineName(effective, t),
         });
 
   const menuPosition =
     placement === "top"
-      ? "bottom-full left-0 mb-1.5 w-60"
+      ? "bottom-full start-0 mb-1.5 w-60"
       : fullWidth
-        ? "top-full left-0 right-0 mt-1.5 w-full"
-        : "top-full right-0 mt-1.5 w-60";
+        ? "top-full inset-x-0 mt-1.5 w-full"
+        : "top-full end-0 mt-1.5 w-60";
 
   return (
     <div ref={rootRef} className={fullWidth ? "relative w-full" : "relative"}>
@@ -75,7 +76,7 @@ export function EngineMenu({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={resolvedAriaLabel}
         onClick={() => setOpen((v) => !v)}
         className={
           fullWidth
@@ -90,7 +91,7 @@ export function EngineMenu({
       {open && (
         <div
           role="listbox"
-          aria-label={ariaLabel}
+          aria-label={resolvedAriaLabel}
           className={`absolute z-40 rounded-xl border border-border bg-surface p-1 shadow-lg ${menuPosition}`}
         >
           <button
@@ -101,7 +102,7 @@ export function EngineMenu({
               onSelect("");
               setOpen(false);
             }}
-            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs transition-colors cursor-pointer ${
               selectedEngine === ""
                 ? "bg-active text-primary"
                 : "text-primary hover:bg-hover"
@@ -109,11 +110,11 @@ export function EngineMenu({
           >
             <div className="min-w-0">
               <div className="font-medium">
-                {STRINGS.translator.automaticEngine}
+                {t("translator.automaticEngine")}
               </div>
               {firstAvailable && (
                 <div className="truncate text-[11px] text-secondary">
-                  {displayEngineName(firstAvailable)}
+                  {displayEngineName(firstAvailable, t)}
                 </div>
               )}
             </div>
@@ -127,7 +128,7 @@ export function EngineMenu({
           {backends.map((backend) => {
             const isSelected = selectedEngine === backend.id;
             const disabled = !backend.available;
-            const label = displayEngineName(backend);
+            const label = displayEngineName(backend, t);
             return (
               <button
                 key={backend.id}
@@ -141,7 +142,7 @@ export function EngineMenu({
                   onSelect(backend.id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs transition-colors ${
                   disabled
                     ? "opacity-45 cursor-not-allowed text-secondary"
                     : isSelected
@@ -153,7 +154,7 @@ export function EngineMenu({
                   <div className="font-medium truncate">{label}</div>
                   {disabled && (
                     <div className="truncate text-[11px] text-secondary">
-                      {engineUnavailableHint(backend.id)}
+                      {engineUnavailableHint(backend.id, t)}
                     </div>
                   )}
                 </div>

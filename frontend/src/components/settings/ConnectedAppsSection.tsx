@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { useValue } from "@legendapp/state/react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { formatString, STRINGS } from "../../lib/strings";
+import { useTranslation } from "../../lib/i18n";
 import { appInfo$ } from "../../states/app";
 import { mcpStatus$, revokeMCPClient, saveMCPPort } from "../../states/mcp";
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: string): string {
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return iso;
   try {
-    return new Intl.DateTimeFormat("en", {
+    return new Intl.DateTimeFormat(locale, {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -20,6 +20,7 @@ function formatDate(iso: string): string {
 }
 
 export function ConnectedAppsSection() {
+  const { t, locale } = useTranslation();
   const mcpStatus = useValue(mcpStatus$);
   const appInfo = useValue(appInfo$);
 
@@ -37,7 +38,7 @@ export function ConnectedAppsSection() {
     e.preventDefault();
     const parsed = Number.parseInt(portInput.trim(), 10);
     if (!Number.isFinite(parsed) || parsed < 1024 || parsed > 65535) {
-      setPortError(STRINGS.settings.portInvalid);
+      setPortError(t("settings.portInvalid"));
       return;
     }
     setSavingPort(true);
@@ -64,12 +65,12 @@ export function ConnectedAppsSection() {
   return (
     <section className="space-y-3 py-4">
       <h3 className="text-xs font-semibold text-primary">
-        {STRINGS.settings.connectedAppsTitle}
+        {t("settings.connectedAppsTitle")}
       </h3>
 
       {clients.length === 0 ? (
         <div className="text-xs text-secondary">
-          {STRINGS.settings.pairedClientsEmpty}
+          {t("settings.pairedClientsEmpty")}
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-app/50">
@@ -83,8 +84,8 @@ export function ConnectedAppsSection() {
                   {client.name}
                 </div>
                 <div className="text-[11px] text-secondary">
-                  {formatString(STRINGS.settings.pairedOn, {
-                    date: formatDate(client.createdAt),
+                  {t("settings.pairedOn", {
+                    date: formatDate(client.createdAt, locale),
                   })}
                 </div>
               </div>
@@ -94,7 +95,7 @@ export function ConnectedAppsSection() {
                 onClick={() => void handleRevoke(client.id)}
                 className="rounded-md px-2 py-1 text-xs font-medium text-secondary hover:bg-danger-bg hover:text-danger disabled:opacity-50 cursor-pointer"
               >
-                {STRINGS.settings.revoke}
+                {t("settings.revoke")}
               </button>
             </li>
           ))}
@@ -109,9 +110,12 @@ export function ConnectedAppsSection() {
           htmlFor="settings-mcp-port"
           className="text-xs text-secondary shrink-0"
         >
-          {STRINGS.settings.portLabel}
+          {t("settings.portLabel")}
         </label>
-        <div className="flex flex-1 items-center rounded-lg border border-border bg-app px-2.5 py-1.5 text-xs focus-within:ring-2 focus-within:ring-accent">
+        <div
+          dir="ltr"
+          className="flex flex-1 items-center rounded-lg border border-border bg-app px-2.5 py-1.5 text-xs focus-within:ring-2 focus-within:ring-accent"
+        >
           <span className="font-mono text-secondary select-none">
             127.0.0.1:
           </span>
@@ -122,7 +126,7 @@ export function ConnectedAppsSection() {
             max={65535}
             value={portInput}
             onChange={(e) => setPortInput(e.target.value)}
-            className="ml-1 w-full bg-transparent font-mono text-primary focus:outline-none"
+            className="ms-1 w-full bg-transparent font-mono text-primary focus:outline-none"
           />
         </div>
         <button
@@ -130,7 +134,7 @@ export function ConnectedAppsSection() {
           disabled={savingPort}
           className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-label hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
         >
-          {savingPort ? STRINGS.settings.savingPort : STRINGS.settings.savePort}
+          {savingPort ? t("settings.savingPort") : t("settings.savePort")}
         </button>
       </form>
 
@@ -145,8 +149,8 @@ export function ConnectedAppsSection() {
       ) : mcpStatus?.running ? (
         <div className="flex items-center gap-1.5 text-[11px] text-secondary">
           <CheckCircle2 size={12} className="text-accent shrink-0" />
-          <span className="font-mono">
-            {formatString(STRINGS.settings.portRunning, {
+          <span className="font-mono" dir="ltr">
+            {t("settings.portRunning", {
               url: mcpStatus.url,
             })}
           </span>
@@ -154,7 +158,7 @@ export function ConnectedAppsSection() {
       ) : null}
 
       {appInfo?.version && (
-        <div className="pt-1 text-[11px] text-secondary/70">
+        <div className="pt-1 text-[11px] text-secondary/70" dir="ltr">
           {appInfo.name} v{appInfo.version}
         </div>
       )}

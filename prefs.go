@@ -11,7 +11,8 @@ import (
 type UIPrefs struct {
 	DefaultEngine  string `json:"defaultEngine"`
 	TargetLanguage string `json:"targetLanguage"`
-	Theme          string `json:"theme,omitempty"` // "", "system", "light", or "dark"
+	Theme          string `json:"theme,omitempty"`    // "", "system", "light", or "dark"
+	Language       string `json:"language,omitempty"` // "" (system default) or supported locale code
 }
 
 func normalizeTheme(raw string) string {
@@ -40,6 +41,7 @@ func loadUIPrefs(stateDir string) UIPrefs {
 	p.DefaultEngine = strings.TrimSpace(p.DefaultEngine)
 	p.TargetLanguage = strings.TrimSpace(p.TargetLanguage)
 	p.Theme = normalizeTheme(p.Theme)
+	p.Language = normalizeUILanguage(p.Language)
 	return p
 }
 
@@ -53,6 +55,7 @@ func saveUIPrefs(stateDir string, p UIPrefs) error {
 	p.DefaultEngine = strings.TrimSpace(p.DefaultEngine)
 	p.TargetLanguage = strings.TrimSpace(p.TargetLanguage)
 	p.Theme = normalizeTheme(p.Theme)
+	p.Language = normalizeUILanguage(p.Language)
 	raw, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err

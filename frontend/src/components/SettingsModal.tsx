@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useValue } from "@legendapp/state/react";
 import { X } from "lucide-react";
-import { STRINGS } from "../lib/strings";
+import { useTranslation } from "../lib/i18n";
 import { settingsOpen$ } from "../states/app";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import { ArgosSection } from "./settings/ArgosSection";
@@ -10,6 +10,7 @@ import { EngineSection } from "./settings/EngineSection";
 import { OnDeviceLanguagesSection } from "./settings/OnDeviceLanguagesSection";
 
 export function SettingsModal() {
+  const { t } = useTranslation();
   const open = useValue(settingsOpen$);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function SettingsModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={STRINGS.settings.title}
+      aria-label={t("settings.title")}
       onClick={close}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
@@ -39,11 +40,11 @@ export function SettingsModal() {
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <h2 className="text-sm font-semibold text-primary">
-            {STRINGS.settings.title}
+            {t("settings.title")}
           </h2>
           <button
             type="button"
-            aria-label={STRINGS.settings.close}
+            aria-label={t("settings.close")}
             onClick={close}
             className="rounded-lg p-1 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >

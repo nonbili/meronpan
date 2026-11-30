@@ -1,7 +1,21 @@
+import i18n, { tForLocale } from "./i18n";
+
 export interface LocalizedLanguage {
   tag: string;
   name: string;
 }
+
+// Display-only aliases for registry tags that Intl.DisplayNames doesn't name
+// directly (e.g. Firefox Translations' macro-language tag "hbs").
+const DISPLAY_TAG_ALIASES: Record<string, string> = {
+  hbs: "sh",
+  zt: "zh-Hant",
+  pb: "pt-BR",
+};
+
+const DISPLAY_TAG_FALLBACK_KEYS: Record<string, string> = {
+  hbs: "language.hbs",
+};
 
 export function baseLanguageSubtag(tag: string): string {
   const normalized = tag.trim().toLowerCase().replace(/_/g, "-");
@@ -17,21 +31,35 @@ export function isSameBaseLanguage(a: string, b: string): boolean {
 
 export function displayLanguageName(
   tag: string,
-  uiLocale: string = "en",
+  uiLocale: string = i18n.locale,
 ): string {
   const trimmed = tag.trim();
   if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  const lookupTag = DISPLAY_TAG_ALIASES[lower] ?? trimmed;
   try {
     const dn = new Intl.DisplayNames([uiLocale, "en"], { type: "language" });
-    return dn.of(trimmed) ?? trimmed;
+    const resolved = dn.of(lookupTag);
+    if (
+      resolved &&
+      resolved.toLowerCase() !== lower &&
+      resolved.toLowerCase() !== lookupTag.toLowerCase()
+    ) {
+      return resolved;
+    }
   } catch {
-    return trimmed;
+    // Fall through to catalog fallback or raw tag.
   }
+  const fallbackKey = DISPLAY_TAG_FALLBACK_KEYS[lower];
+  if (fallbackKey) {
+    return tForLocale(uiLocale, fallbackKey);
+  }
+  return trimmed;
 }
 
 export function localizeLanguageTags(
   tags: readonly string[],
-  uiLocale: string = "en",
+  uiLocale: string = i18n.locale,
 ): LocalizedLanguage[] {
   const collator = new Intl.Collator([uiLocale, "en"], { sensitivity: "base" });
   return tags

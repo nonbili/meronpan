@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useValue } from "@legendapp/state/react";
 import { Check, Copy } from "lucide-react";
+import { useTranslation } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
-import { formatString, STRINGS } from "../lib/strings";
 import {
   translateProgress$,
   translating$,
@@ -10,6 +10,7 @@ import {
 } from "../states/translation";
 
 export function ResultPane() {
+  const { t, locale } = useTranslation();
   const result = useValue(translationResult$);
   const translating = useValue(translating$);
   const translateProgress = useValue(translateProgress$);
@@ -48,9 +49,9 @@ export function ResultPane() {
           <div className="space-y-2">
             {result.unchanged && (
               <div className="text-xs text-secondary">
-                {formatString(STRINGS.translator.alreadyInLanguage, {
+                {t("translator.alreadyInLanguage", {
                   language:
-                    displayLanguageName(result.targetLanguage) ||
+                    displayLanguageName(result.targetLanguage, locale) ||
                     result.targetLanguage,
                 })}
               </div>
@@ -64,11 +65,11 @@ export function ResultPane() {
           </div>
         ) : translating && !showDownloadProgress ? (
           <div className="text-[17px] leading-[1.6] text-secondary/60">
-            {STRINGS.translator.translating}
+            {t("translator.translating")}
           </div>
         ) : (
           <div className="text-[17px] leading-[1.6] text-secondary/45 select-none">
-            {STRINGS.translator.translationPlaceholder}
+            {t("translator.translationPlaceholder")}
           </div>
         )}
       </div>
@@ -76,12 +77,10 @@ export function ResultPane() {
       {result?.text && (
         <button
           type="button"
-          aria-label={
-            copied ? STRINGS.translator.copied : STRINGS.translator.copy
-          }
-          title={copied ? STRINGS.translator.copied : STRINGS.translator.copy}
+          aria-label={copied ? t("translator.copied") : t("translator.copy")}
+          title={copied ? t("translator.copied") : t("translator.copy")}
           onClick={() => void handleCopy()}
-          className="absolute right-3 bottom-3 rounded-md p-1.5 text-secondary/70 opacity-75 transition-opacity hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+          className="absolute end-3 bottom-3 rounded-md p-1.5 text-secondary/70 opacity-75 transition-opacity hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >
           {copied ? (
             <Check size={15} className="text-accent" />

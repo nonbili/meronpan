@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useValue } from "@legendapp/state/react";
 import { AlertCircle, Download, Loader2, Search, Trash2 } from "lucide-react";
+import { formatBytes, useTranslation } from "../../lib/i18n";
 import { displayLanguageName } from "../../lib/languages";
-import { formatBytes, formatString, STRINGS } from "../../lib/strings";
 import {
   argosInstallError$,
   argosInstallProgress$,
@@ -18,6 +18,7 @@ import {
 } from "../../states/argos";
 
 export function ArgosSection() {
+  const { t, locale } = useTranslation();
   const argosOverview = useValue(argosOverview$);
   const loadStatus = useValue(argosOverviewStatus$);
   const argosInstallProgress = useValue(argosInstallProgress$);
@@ -35,8 +36,10 @@ export function ArgosSection() {
     const list = argosOverview?.pairs ?? [];
     const q = argosQuery.trim().toLowerCase();
     const mapped = list.map((p) => {
-      const srcName = displayLanguageName(p.sourceLanguage) || p.sourceLanguage;
-      const tgtName = displayLanguageName(p.targetLanguage) || p.targetLanguage;
+      const srcName =
+        displayLanguageName(p.sourceLanguage, locale) || p.sourceLanguage;
+      const tgtName =
+        displayLanguageName(p.targetLanguage, locale) || p.targetLanguage;
       return {
         ...p,
         label: `${srcName} → ${tgtName}`,
@@ -51,9 +54,9 @@ export function ArgosSection() {
       : mapped;
     return [...filtered].sort((a, b) => {
       if (a.downloaded !== b.downloaded) return a.downloaded ? -1 : 1;
-      return a.label.localeCompare(b.label);
+      return a.label.localeCompare(b.label, locale);
     });
-  }, [argosOverview?.pairs, argosQuery]);
+  }, [argosOverview?.pairs, argosQuery, locale]);
 
   const handleUninstallArgos = async () => {
     setArgosPairError(null);
@@ -92,12 +95,12 @@ export function ArgosSection() {
     <section data-testid="argos-settings-section" className="space-y-2.5 py-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-primary">
-          {STRINGS.settings.argosTitle}
+          {t("settings.argosTitle")}
         </h3>
         {argosOverview?.runtime.installed && (
           <span
             data-testid="argos-disk-badge"
-            title={formatString(STRINGS.settings.onDeviceDiskBreakdown, {
+            title={t("settings.onDeviceDiskBreakdown", {
               runtime: formatBytes(argosOverview.runtime.diskBytes),
               models: formatBytes(
                 argosOverview.modelsDiskBytes ??
@@ -110,7 +113,7 @@ export function ArgosSection() {
             })}
             className="text-[11px] text-secondary"
           >
-            {formatString(STRINGS.settings.onDeviceTotalDisk, {
+            {t("settings.onDeviceTotalDisk", {
               size: formatBytes(argosOverview.totalDiskBytes),
             })}
           </span>
@@ -119,7 +122,7 @@ export function ArgosSection() {
 
       {argosOverview && !argosOverview.runtime.supported ? (
         <div className="text-xs text-secondary">
-          {formatString(STRINGS.settings.argosUnsupported, {
+          {t("settings.argosUnsupported", {
             platform: argosOverview.runtime.platform,
           })}
         </div>
@@ -127,7 +130,7 @@ export function ArgosSection() {
         <div className="space-y-2.5">
           {argosOverview && (
             <p className="text-xs leading-relaxed text-secondary">
-              {formatString(STRINGS.settings.argosSizeInfo, {
+              {t("settings.argosSizeInfo", {
                 download: formatBytes(
                   argosOverview.runtime.estimatedDownloadBytes,
                 ),
@@ -152,7 +155,7 @@ export function ArgosSection() {
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 size={13} className="animate-spin text-accent" />
                   <span>
-                    {formatString(STRINGS.settings.argosInstalling, {
+                    {t("settings.argosInstalling", {
                       percent: argosInstallProgress,
                     })}
                   </span>
@@ -162,7 +165,7 @@ export function ArgosSection() {
                   onClick={() => void cancelArgosInstall()}
                   className="text-xs font-medium text-secondary hover:text-primary cursor-pointer"
                 >
-                  {STRINGS.settings.argosCancelInstall}
+                  {t("settings.argosCancelInstall")}
                 </button>
               </div>
               <div className="h-1 w-full overflow-hidden rounded-full bg-app">
@@ -179,7 +182,7 @@ export function ArgosSection() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-label hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               <Download size={13} />
-              <span>{STRINGS.settings.argosEnable}</span>
+              <span>{t("settings.argosEnable")}</span>
             </button>
           )}
         </div>
@@ -192,7 +195,7 @@ export function ArgosSection() {
                 type="text"
                 value={argosQuery}
                 onChange={(e) => setArgosQuery(e.target.value)}
-                placeholder={STRINGS.settings.argosSearchPlaceholder}
+                placeholder={t("settings.argosSearchPlaceholder")}
                 className="w-full bg-transparent text-xs text-primary placeholder:text-secondary focus:outline-none"
               />
             </div>
@@ -205,8 +208,8 @@ export function ArgosSection() {
               <Trash2 size={12} />
               <span>
                 {uninstallingArgos
-                  ? STRINGS.settings.argosUninstalling
-                  : STRINGS.settings.argosUninstall}
+                  ? t("settings.argosUninstalling")
+                  : t("settings.argosUninstall")}
               </span>
             </button>
           </div>
@@ -227,29 +230,29 @@ export function ArgosSection() {
               role="alert"
               className="flex items-center gap-1.5 text-xs text-secondary"
             >
-              <span>{STRINGS.settings.onDeviceLoadFailed}</span>
+              <span>{t("settings.onDeviceLoadFailed")}</span>
               <span>·</span>
               <button
                 type="button"
                 onClick={() => void loadArgosOverview()}
                 className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
-                {STRINGS.settings.onDeviceRetry}
+                {t("settings.onDeviceRetry")}
               </button>
             </div>
           )}
 
           {loadStatus === "loading" && filteredArgosPairs.length === 0 ? (
             <div className="rounded-lg border border-border bg-app/50 px-3 py-4 text-center text-xs text-secondary">
-              {STRINGS.settings.onDeviceLoading}
+              {t("settings.onDeviceLoading")}
             </div>
           ) : filteredArgosPairs.length > 0 || loadStatus === "ready" ? (
             <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-app/50">
               {filteredArgosPairs.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-secondary">
                   {argosQuery.trim()
-                    ? STRINGS.settings.argosEmpty
-                    : STRINGS.settings.onDeviceNoLanguages}
+                    ? t("settings.argosEmpty")
+                    : t("settings.onDeviceNoLanguages")}
                 </div>
               ) : (
                 <ul className="divide-y divide-border/70">
@@ -268,12 +271,9 @@ export function ArgosSection() {
                           <div className="truncate text-[11px] text-secondary">
                             {pair.downloaded
                               ? formatBytes(pair.diskBytes || pair.sizeBytes)
-                              : formatString(
-                                  STRINGS.settings.argosEstimatedSize,
-                                  {
-                                    size: formatBytes(pair.sizeBytes),
-                                  },
-                                )}
+                              : t("settings.argosEstimatedSize", {
+                                  size: formatBytes(pair.sizeBytes),
+                                })}
                             {pair.license ? ` · ${pair.license}` : ""}
                           </div>
                         </div>
@@ -287,7 +287,7 @@ export function ArgosSection() {
                             className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-secondary hover:bg-danger-bg hover:text-danger disabled:opacity-50 cursor-pointer"
                           >
                             <Trash2 size={12} />
-                            <span>{STRINGS.settings.onDeviceDelete}</span>
+                            <span>{t("settings.onDeviceDelete")}</span>
                           </button>
                         ) : (
                           <button
@@ -305,16 +305,15 @@ export function ArgosSection() {
                                   className="animate-spin text-accent"
                                 />
                                 <span>
-                                  {formatString(
-                                    STRINGS.settings.onDeviceDownloading,
-                                    { percent: dlPct },
-                                  )}
+                                  {t("settings.onDeviceDownloading", {
+                                    percent: dlPct,
+                                  })}
                                 </span>
                               </>
                             ) : (
                               <>
                                 <Download size={12} />
-                                <span>{STRINGS.settings.onDeviceDownload}</span>
+                                <span>{t("settings.onDeviceDownload")}</span>
                               </>
                             )}
                           </button>
@@ -328,7 +327,7 @@ export function ArgosSection() {
           ) : null}
 
           <p className="text-[11px] leading-relaxed text-secondary">
-            {STRINGS.settings.argosAttribution}
+            {t("settings.argosAttribution")}
           </p>
         </>
       )}

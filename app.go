@@ -83,6 +83,7 @@ type App struct {
 	hideFn        func()
 	quitFn        func()
 	emitFn        func(name string, data any)
+	trayLangFn    func(lang string)
 	stateDir      string
 	prefs         UIPrefs
 	windowTracker *windowTracker
@@ -143,6 +144,21 @@ func (a *App) emit(name string, data any) {
 	a.mu.RUnlock()
 	if fn != nil {
 		fn(name, data)
+	}
+}
+
+func (a *App) bindTrayUpdater(fn func(lang string)) {
+	a.mu.Lock()
+	a.trayLangFn = fn
+	a.mu.Unlock()
+}
+
+func (a *App) updateTrayLanguage(lang string) {
+	a.mu.RLock()
+	fn := a.trayLangFn
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(lang)
 	}
 }
 
@@ -429,7 +445,7 @@ func (a *App) Invoke(command string, payload map[string]any) (any, error) {
 		payload = map[string]any{}
 	}
 	switch {
-	case command == "app.info" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
+	case command == "app.info" || command == "app.setLanguage" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
 		return a.handlePrefsCommand(command, payload)
 	case strings.HasPrefix(command, "translate."):
 		return a.handleTranslateCommand(command, payload)

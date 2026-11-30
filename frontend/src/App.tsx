@@ -10,7 +10,7 @@ import { SourcePane } from "./components/SourcePane";
 import { StatusLine } from "./components/StatusLine";
 import { startBergamotBridge } from "./lib/bergamotBridge";
 import { invoke, subscribeEvent } from "./lib/bridge";
-import { STRINGS } from "./lib/strings";
+import { useTranslation } from "./lib/i18n";
 import { subscribeSystemTheme } from "./lib/theme";
 import { theme$ } from "./states/app";
 import {
@@ -40,6 +40,7 @@ import {
 export { resetAppStateForTests };
 
 export function App() {
+  const { t } = useTranslation();
   const languageTags = useValue(languageTags$);
   const sourceTag = useValue(sourceLanguage$);
   const targetTag = useValue(targetLanguage$);
@@ -129,8 +130,8 @@ export function App() {
         open={sourcePickerOpen}
         tags={languageTags}
         selectedTag={sourceTag}
-        title={STRINGS.languagePicker.sourceTitle}
-        detectLabel={STRINGS.translator.detectLanguage}
+        title={t("languagePicker.sourceTitle")}
+        detectLabel={t("translator.detectLanguage")}
         onSelect={setSourceLanguage}
         onClose={() => sourcePickerOpen$.set(false)}
       />

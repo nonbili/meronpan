@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useValue } from "@legendapp/state/react";
 import { AlertCircle, Download, Loader2, Search, Trash2 } from "lucide-react";
+import { formatBytes, useTranslation } from "../../lib/i18n";
 import { displayLanguageName } from "../../lib/languages";
-import { formatBytes, formatString, STRINGS } from "../../lib/strings";
 import {
   bergamotPairProgress$,
   bergamotPairs$,
@@ -13,6 +13,7 @@ import {
 } from "../../states/bergamot";
 
 export function OnDeviceLanguagesSection() {
+  const { t, locale } = useTranslation();
   const bergamotPairs = useValue(bergamotPairs$);
   const loadStatus = useValue(bergamotPairsStatus$);
   const pairProgress = useValue(bergamotPairProgress$);
@@ -25,8 +26,10 @@ export function OnDeviceLanguagesSection() {
     const list = bergamotPairs?.pairs ?? [];
     const q = pairQuery.trim().toLowerCase();
     const mapped = list.map((p) => {
-      const srcName = displayLanguageName(p.sourceLanguage) || p.sourceLanguage;
-      const tgtName = displayLanguageName(p.targetLanguage) || p.targetLanguage;
+      const srcName =
+        displayLanguageName(p.sourceLanguage, locale) || p.sourceLanguage;
+      const tgtName =
+        displayLanguageName(p.targetLanguage, locale) || p.targetLanguage;
       return {
         ...p,
         label: `${srcName} → ${tgtName}`,
@@ -41,9 +44,9 @@ export function OnDeviceLanguagesSection() {
       : mapped;
     return [...filtered].sort((a, b) => {
       if (a.downloaded !== b.downloaded) return a.downloaded ? -1 : 1;
-      return a.label.localeCompare(b.label);
+      return a.label.localeCompare(b.label, locale);
     });
-  }, [bergamotPairs?.pairs, pairQuery]);
+  }, [bergamotPairs?.pairs, pairQuery, locale]);
 
   const handleDownloadPair = async (pairKey: string) => {
     setPairError(null);
@@ -70,12 +73,12 @@ export function OnDeviceLanguagesSection() {
     <section className="space-y-2.5 py-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-primary">
-          {STRINGS.settings.onDeviceTitle}
+          {t("settings.onDeviceTitle")}
         </h3>
         {bergamotPairs && (
           <span
             data-testid="bergamot-disk-badge"
-            title={formatString(STRINGS.settings.onDeviceDiskBreakdown, {
+            title={t("settings.onDeviceDiskBreakdown", {
               runtime: formatBytes(bergamotPairs.runtimeDiskBytes),
               models: formatBytes(
                 bergamotPairs.modelsDiskBytes ??
@@ -88,7 +91,7 @@ export function OnDeviceLanguagesSection() {
             })}
             className="text-[11px] text-secondary"
           >
-            {formatString(STRINGS.settings.onDeviceTotalDisk, {
+            {t("settings.onDeviceTotalDisk", {
               size: formatBytes(bergamotPairs.totalDiskBytes),
             })}
           </span>
@@ -119,7 +122,7 @@ export function OnDeviceLanguagesSection() {
           type="text"
           value={pairQuery}
           onChange={(e) => setPairQuery(e.target.value)}
-          placeholder={STRINGS.settings.onDeviceSearchPlaceholder}
+          placeholder={t("settings.onDeviceSearchPlaceholder")}
           className="w-full bg-transparent text-xs text-primary placeholder:text-secondary focus:outline-none"
         />
       </div>
@@ -130,29 +133,29 @@ export function OnDeviceLanguagesSection() {
           role="alert"
           className="flex items-center gap-1.5 text-xs text-secondary"
         >
-          <span>{STRINGS.settings.onDeviceLoadFailed}</span>
+          <span>{t("settings.onDeviceLoadFailed")}</span>
           <span>·</span>
           <button
             type="button"
             onClick={() => void loadBergamotPairs()}
             className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
-            {STRINGS.settings.onDeviceRetry}
+            {t("settings.onDeviceRetry")}
           </button>
         </div>
       )}
 
       {loadStatus === "loading" && filteredPairs.length === 0 ? (
         <div className="rounded-lg border border-border bg-app/50 px-3 py-4 text-center text-xs text-secondary">
-          {STRINGS.settings.onDeviceLoading}
+          {t("settings.onDeviceLoading")}
         </div>
       ) : filteredPairs.length > 0 || loadStatus === "ready" ? (
         <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-app/50">
           {filteredPairs.length === 0 ? (
             <div className="px-3 py-4 text-center text-xs text-secondary">
               {pairQuery.trim()
-                ? STRINGS.settings.onDeviceEmpty
-                : STRINGS.settings.onDeviceNoLanguages}
+                ? t("settings.onDeviceEmpty")
+                : t("settings.onDeviceNoLanguages")}
             </div>
           ) : (
             <ul className="divide-y divide-border/70">
@@ -180,7 +183,7 @@ export function OnDeviceLanguagesSection() {
                         className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-secondary hover:bg-danger-bg hover:text-danger disabled:opacity-50 cursor-pointer"
                       >
                         <Trash2 size={12} />
-                        <span>{STRINGS.settings.onDeviceDelete}</span>
+                        <span>{t("settings.onDeviceDelete")}</span>
                       </button>
                     ) : (
                       <button
@@ -196,16 +199,15 @@ export function OnDeviceLanguagesSection() {
                               className="animate-spin text-accent"
                             />
                             <span>
-                              {formatString(
-                                STRINGS.settings.onDeviceDownloading,
-                                { percent: dlPct },
-                              )}
+                              {t("settings.onDeviceDownloading", {
+                                percent: dlPct,
+                              })}
                             </span>
                           </>
                         ) : (
                           <>
                             <Download size={12} />
-                            <span>{STRINGS.settings.onDeviceDownload}</span>
+                            <span>{t("settings.onDeviceDownload")}</span>
                           </>
                         )}
                       </button>
@@ -219,7 +221,7 @@ export function OnDeviceLanguagesSection() {
       ) : null}
 
       <p className="text-[11px] leading-relaxed text-secondary">
-        {STRINGS.settings.onDeviceAttribution}
+        {t("settings.onDeviceAttribution")}
       </p>
     </section>
   );

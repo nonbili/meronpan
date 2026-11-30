@@ -6,6 +6,7 @@
 /dist/
 wails_windows_*.syso
 /frontend/dist/
+/frontend/src/generated/locales.ts
 /frontend/node_modules/
 *.test
 *.out

@@ -1,10 +1,11 @@
 import { useValue } from "@legendapp/state/react";
-import { STRINGS } from "../../lib/strings";
+import { useTranslation } from "../../lib/i18n";
 import { backends$, selectedEngine$ } from "../../states/engines";
 import { setSelectedEngine } from "../../states/translation";
 import { EngineMenu } from "../EngineMenu";
 
 export function EngineSection() {
+  const { t } = useTranslation();
   const backends = useValue(backends$);
   const selectedEngine = useValue(selectedEngine$);
 
@@ -14,11 +15,11 @@ export function EngineSection() {
         htmlFor="settings-default-engine"
         className="block text-xs font-semibold text-primary"
       >
-        {STRINGS.settings.engineTitle}
+        {t("settings.engineTitle")}
       </label>
       <EngineMenu
         id="settings-default-engine"
-        ariaLabel={STRINGS.settings.engineTitle}
+        ariaLabel={t("settings.engineTitle")}
         backends={backends}
         selectedEngine={selectedEngine}
         onSelect={(id) => void setSelectedEngine(id)}

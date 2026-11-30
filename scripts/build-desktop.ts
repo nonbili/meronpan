@@ -42,6 +42,7 @@ if (dev) {
   await mkdir(resolve(root, "frontend/dist"), { recursive: true });
   await writeFile(resolve(root, "frontend/dist/.keep"), "");
 } else {
+  await run(["bun", "scripts/i18n/catalog.ts", "generate"], root, process.env);
   await run(["bun", "install"], resolve(root, "frontend"), process.env);
   await run(["bun", "run", "build"], resolve(root, "frontend"), process.env);
 }

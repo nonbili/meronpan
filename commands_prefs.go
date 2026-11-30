@@ -14,6 +14,11 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 			"background": a.startInBackground,
 		}, nil
 
+	case "app.setLanguage":
+		lang, _ := payload["language"].(string)
+		a.updateTrayLanguage(lang)
+		return map[string]any{"ok": true}, nil
+
 	case "prefs.get":
 		a.mu.RLock()
 		prefs := a.prefs
@@ -31,6 +36,9 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		}
 		if v, ok := payload["theme"].(string); ok {
 			next.Theme = normalizeTheme(v)
+		}
+		if v, ok := payload["language"].(string); ok {
+			next.Language = normalizeUILanguage(v)
 		}
 		err := saveUIPrefs(a.stateDir, next)
 		if err == nil {

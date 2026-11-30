@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
+import { useTranslation } from "../lib/i18n";
 import { localizeLanguageTags } from "../lib/languages";
-import { STRINGS } from "../lib/strings";
 
 interface LanguagePickerDialogProps {
   open: boolean;
@@ -20,13 +20,18 @@ export function LanguagePickerDialog({
   selectedTag,
   onSelect,
   onClose,
-  title = STRINGS.languagePicker.title,
+  title,
   detectLabel,
 }: LanguagePickerDialogProps) {
+  const { t, locale } = useTranslation();
+  const resolvedTitle = title ?? t("languagePicker.title");
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const items = useMemo(() => localizeLanguageTags(tags), [tags]);
+  const items = useMemo(
+    () => localizeLanguageTags(tags, locale),
+    [tags, locale],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,7 +65,7 @@ export function LanguagePickerDialog({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={resolvedTitle}
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
@@ -69,10 +74,12 @@ export function LanguagePickerDialog({
         className="flex max-h-[75vh] w-full max-w-sm flex-col rounded-2xl border border-border bg-surface shadow-xl"
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-primary">{title}</h2>
+          <h2 className="text-sm font-semibold text-primary">
+            {resolvedTitle}
+          </h2>
           <button
             type="button"
-            aria-label={STRINGS.languagePicker.close}
+            aria-label={t("languagePicker.close")}
             onClick={onClose}
             className="rounded-lg p-1 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
@@ -88,7 +95,7 @@ export function LanguagePickerDialog({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={STRINGS.languagePicker.searchPlaceholder}
+              placeholder={t("languagePicker.searchPlaceholder")}
               className="w-full bg-transparent text-xs text-primary placeholder:text-secondary focus:outline-none"
             />
           </div>
@@ -102,7 +109,7 @@ export function LanguagePickerDialog({
                 onSelect("");
                 onClose();
               }}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
                 selectedTag === ""
                   ? "bg-active font-medium text-primary"
                   : "text-primary hover:bg-hover"
@@ -116,7 +123,7 @@ export function LanguagePickerDialog({
           )}
           {filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-secondary">
-              {STRINGS.languagePicker.empty}
+              {t("languagePicker.empty")}
             </div>
           ) : (
             filtered.map((item) => {
@@ -130,7 +137,7 @@ export function LanguagePickerDialog({
                     onSelect(item.tag);
                     onClose();
                   }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
                     isSelected
                       ? "bg-active font-medium text-primary"
                       : "text-primary hover:bg-hover"

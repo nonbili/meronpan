@@ -1,6 +1,6 @@
 import { observable } from "@legendapp/state";
 import { invoke } from "../lib/bridge";
-import type { ProblemCode } from "../lib/strings";
+import type { ProblemCode } from "../lib/i18n";
 
 export interface BergamotPairStatus {
   pairKey: string;

@@ -1,7 +1,7 @@
 import { observable } from "@legendapp/state";
 import { invoke } from "../lib/bridge";
 import { isSameBaseLanguage } from "../lib/languages";
-import { displayEngineName, type ProblemCode } from "../lib/strings";
+import { displayEngineName, type ProblemCode } from "../lib/i18n";
 import type { UIPrefs } from "./app";
 import { type ArgosCheckResult, installArgosRuntime } from "./argos";
 import type { BergamotCheckResult, BergamotPairStatus } from "./bergamot";

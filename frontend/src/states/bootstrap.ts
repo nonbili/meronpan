@@ -1,9 +1,11 @@
 import { invoke } from "../lib/bridge";
+import { normalizeI18nLanguage } from "../lib/i18n";
 import { defaultTargetLanguage } from "../lib/languages";
 import { applyTheme, normalizeThemeMode, type ThemeMode } from "../lib/theme";
 import {
   type AppInfo,
   appInfo$,
+  applyLanguagePreference,
   resetAppMetaState,
   settingsOpen$,
   theme$,
@@ -71,6 +73,9 @@ export async function initializeAppState(): Promise<void> {
   const savedTheme = normalizeThemeMode(prefs.theme);
   theme$.set(savedTheme);
   applyTheme(savedTheme);
+
+  const savedUILang = normalizeI18nLanguage(prefs.language);
+  applyLanguagePreference(savedUILang, true);
 
   const savedLang = prefs.targetLanguage?.trim() ?? "";
   if (savedLang && (tags.length === 0 || tags.includes(savedLang))) {

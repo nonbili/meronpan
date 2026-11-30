@@ -156,14 +156,21 @@ func main() {
 		app.ShowMainWindow()
 	})
 	trayMenu := native.NewMenu()
-	trayMenu.Add("Show").OnClick(func(_ *application.Context) {
+	initialTrayLabels := trayLabelsForLanguage(app.prefs.Language)
+	showItem := trayMenu.Add(initialTrayLabels.Show).OnClick(func(_ *application.Context) {
 		app.ShowMainWindow()
 	})
 	trayMenu.AddSeparator()
-	trayMenu.Add("Quit").OnClick(func(_ *application.Context) {
+	quitItem := trayMenu.Add(initialTrayLabels.Quit).OnClick(func(_ *application.Context) {
 		app.Quit()
 	})
 	tray.SetMenu(trayMenu)
+	app.bindTrayUpdater(func(lang string) {
+		labels := trayLabelsForLanguage(lang)
+		showItem.SetLabel(labels.Show)
+		quitItem.SetLabel(labels.Quit)
+		trayMenu.Update()
+	})
 
 	if err := native.Run(); err != nil {
 		log.Fatal(err)

@@ -1,7 +1,7 @@
 import { useValue } from "@legendapp/state/react";
 import { ArrowLeftRight, ChevronDown, Settings } from "lucide-react";
+import { useTranslation } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
-import { formatString, STRINGS } from "../lib/strings";
 import { openSettings } from "../states/bootstrap";
 import {
   effectiveSourceForSwap,
@@ -14,21 +14,21 @@ import {
 } from "../states/translation";
 
 export function LanguageBar() {
+  const { t, locale } = useTranslation();
   const sourceTag = useValue(sourceLanguage$);
   const targetTag = useValue(targetLanguage$);
   const result = useValue(translationResult$);
 
   const detectedName = result?.sourceLanguage
-    ? displayLanguageName(result.sourceLanguage) || result.sourceLanguage
+    ? displayLanguageName(result.sourceLanguage, locale) ||
+      result.sourceLanguage
     : "";
   const sourceLabel = sourceTag
-    ? displayLanguageName(sourceTag) || sourceTag
+    ? displayLanguageName(sourceTag, locale) || sourceTag
     : detectedName
-      ? formatString(STRINGS.translator.detectLanguageWith, {
-          language: detectedName,
-        })
-      : STRINGS.translator.detectLanguage;
-  const targetName = displayLanguageName(targetTag) || targetTag;
+      ? t("translator.detectLanguageWith", { language: detectedName })
+      : t("translator.detectLanguage");
+  const targetName = displayLanguageName(targetTag, locale) || targetTag;
   const canSwap = Boolean(effectiveSourceForSwap(sourceTag, result));
 
   return (
@@ -36,7 +36,7 @@ export function LanguageBar() {
       <div className="flex min-w-0 items-center">
         <button
           type="button"
-          aria-label={STRINGS.translator.selectSourceLanguage}
+          aria-label={t("translator.selectSourceLanguage")}
           onClick={() => sourcePickerOpen$.set(true)}
           className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >
@@ -47,8 +47,8 @@ export function LanguageBar() {
 
       <button
         type="button"
-        aria-label={STRINGS.translator.swapLanguages}
-        title={STRINGS.translator.swapLanguages}
+        aria-label={t("translator.swapLanguages")}
+        title={t("translator.swapLanguages")}
         disabled={!canSwap}
         onClick={() => void swapLanguages()}
         className="rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
@@ -56,10 +56,10 @@ export function LanguageBar() {
         <ArrowLeftRight size={14} />
       </button>
 
-      <div className="flex min-w-0 items-center justify-between gap-2 pl-2">
+      <div className="flex min-w-0 items-center justify-between gap-2 ps-2">
         <button
           type="button"
-          aria-label={STRINGS.translator.selectLanguage}
+          aria-label={t("translator.selectLanguage")}
           onClick={() => targetPickerOpen$.set(true)}
           className="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >
@@ -69,8 +69,8 @@ export function LanguageBar() {
 
         <button
           type="button"
-          aria-label={STRINGS.app.openSettings}
-          title={STRINGS.app.openSettings}
+          aria-label={t("app.openSettings")}
+          title={t("app.openSettings")}
           onClick={openSettings}
           className="rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
         >

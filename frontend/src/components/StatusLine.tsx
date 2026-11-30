@@ -1,13 +1,12 @@
 import { useValue } from "@legendapp/state/react";
 import { X } from "lucide-react";
-import { displayLanguageName } from "../lib/languages";
 import {
   displayEngineName,
   formatBytes,
-  formatString,
   problemMessage,
-  STRINGS,
-} from "../lib/strings";
+  useTranslation,
+} from "../lib/i18n";
+import { displayLanguageName } from "../lib/languages";
 import { settingsOpen$ } from "../states/app";
 import { argosInstallProgress$, cancelArgosInstall } from "../states/argos";
 import { openSettings } from "../states/bootstrap";
@@ -32,6 +31,7 @@ import {
 } from "../states/translation";
 
 export function StatusLine() {
+  const { t, locale } = useTranslation();
   const backends = useValue(backends$);
   const targetTag = useValue(targetLanguage$);
   const translating = useValue(translating$);
@@ -45,7 +45,7 @@ export function StatusLine() {
   const argosSetupPrompt = useValue(argosSetupPrompt$);
 
   const fallbackAgent = firstAvailableAgentBackend(backends);
-  const targetName = displayLanguageName(targetTag) || targetTag;
+  const targetName = displayLanguageName(targetTag, locale) || targetTag;
 
   const progressPct =
     translateProgress && translateProgress.total > 0
@@ -77,12 +77,13 @@ export function StatusLine() {
 
   const downloadPromptLabel = downloadPrompt
     ? downloadPrompt.runtimeMissing
-      ? STRINGS.translator.downloadRuntimeLine
-      : formatString(STRINGS.translator.downloadPairLine, {
+      ? t("translator.downloadRuntimeLine")
+      : t("translator.downloadPairLine", {
           language:
             downloadPrompt.missingPairs.length === 1
               ? displayLanguageName(
                   downloadPrompt.missingPairs[0].targetLanguage,
+                  locale,
                 ) || targetName
               : targetName,
         })
@@ -100,7 +101,7 @@ export function StatusLine() {
           </div>
           <div className="flex items-center justify-between gap-3 px-4 py-1.5 text-xs">
             <span className="text-secondary">
-              {formatString(STRINGS.translator.downloadingLine, {
+              {t("translator.downloadingLine", {
                 target: targetName,
                 percent: progressPct,
               })}
@@ -110,7 +111,7 @@ export function StatusLine() {
               onClick={cancelTranslation}
               className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {STRINGS.translator.cancel}
+              {t("translator.cancel")}
             </button>
           </div>
         </div>
@@ -126,7 +127,7 @@ export function StatusLine() {
           </div>
           <div className="flex items-center justify-between gap-3 px-4 py-1.5 text-xs">
             <span className="text-secondary">
-              {formatString(STRINGS.translator.argosInstallingLine, {
+              {t("translator.argosInstallingLine", {
                 percent: argosInstallProgress,
               })}
             </span>
@@ -135,7 +136,7 @@ export function StatusLine() {
               onClick={() => void cancelArgosInstall()}
               className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {STRINGS.translator.cancel}
+              {t("translator.cancel")}
             </button>
           </div>
         </div>
@@ -154,14 +155,14 @@ export function StatusLine() {
               onClick={confirmDownloadAndTranslate}
               className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {formatString(STRINGS.translator.downloadAction, {
+              {t("translator.downloadAction", {
                 size: formatBytes(downloadPrompt.totalBytes),
               })}
             </button>
           </div>
           <button
             type="button"
-            aria-label={STRINGS.translator.cancel}
+            aria-label={t("translator.cancel")}
             onClick={dismissDownloadPrompt}
             className="rounded p-0.5 text-secondary hover:bg-hover hover:text-primary cursor-pointer"
           >
@@ -176,7 +177,7 @@ export function StatusLine() {
           className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5 text-xs"
         >
           <span className="text-secondary">
-            {formatString(STRINGS.translator.argosSetupLine, {
+            {t("translator.argosSetupLine", {
               runtimeDownload: formatBytes(
                 argosSetupPrompt.runtimeDownloadBytes ?? 0,
               ),
@@ -184,7 +185,7 @@ export function StatusLine() {
               pairs: (argosSetupPrompt.missingPairs ?? [])
                 .map(
                   (p) =>
-                    `${displayLanguageName(p.sourceLanguage) || p.sourceLanguage} → ${displayLanguageName(p.targetLanguage) || p.targetLanguage}`,
+                    `${displayLanguageName(p.sourceLanguage, locale) || p.sourceLanguage} → ${displayLanguageName(p.targetLanguage, locale) || p.targetLanguage}`,
                 )
                 .join(" + "),
               modelsDownload: formatBytes(
@@ -201,14 +202,14 @@ export function StatusLine() {
               onClick={() => void confirmArgosSetupAndTranslate()}
               className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {STRINGS.translator.argosEnableAndTranslate}
+              {t("translator.argosEnableAndTranslate")}
             </button>
             <button
               type="button"
               onClick={dismissArgosSetupPrompt}
               className="text-secondary hover:text-primary cursor-pointer"
             >
-              {STRINGS.translator.cancel}
+              {t("translator.cancel")}
             </button>
           </div>
         </div>
@@ -219,7 +220,7 @@ export function StatusLine() {
           role="alert"
           className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-1.5 text-xs text-secondary"
         >
-          <span>{problemMessage(problem)}</span>
+          <span>{problemMessage(problem, t)}</span>
           {problem === "unknown_language" && (
             <>
               <span>·</span>
@@ -228,7 +229,7 @@ export function StatusLine() {
                 onClick={() => sourcePickerOpen$.set(true)}
                 className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
-                {STRINGS.translator.chooseSourceLanguage}
+                {t("translator.chooseSourceLanguage")}
               </button>
             </>
           )}
@@ -245,8 +246,8 @@ export function StatusLine() {
                 }
                 className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
-                {formatString(STRINGS.translator.translateWithAgent, {
-                  engine: displayEngineName(fallbackAgent),
+                {t("translator.translateWithAgent", {
+                  engine: displayEngineName(fallbackAgent, t),
                 })}
               </button>
             </>
@@ -259,7 +260,7 @@ export function StatusLine() {
                 onClick={openArgosSetupPrompt}
                 className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
-                {formatString(STRINGS.translator.setUpArgosWithSize, {
+                {t("translator.setUpArgosWithSize", {
                   size: formatBytes(argosOffer.runtimeDownloadBytes ?? 0),
                 })}
               </button>
@@ -274,7 +275,7 @@ export function StatusLine() {
           className="flex items-center gap-1.5 px-4 py-1.5 text-xs text-danger"
         >
           <span>
-            {formatString(STRINGS.app.mcpUnavailable, {
+            {t("app.mcpUnavailable", {
               port: status?.port ?? 43828,
             })}
           </span>
@@ -284,7 +285,7 @@ export function StatusLine() {
             onClick={openSettings}
             className="font-medium underline cursor-pointer"
           >
-            {STRINGS.app.openSettings}
+            {t("app.openSettings")}
           </button>
         </div>
       )}
