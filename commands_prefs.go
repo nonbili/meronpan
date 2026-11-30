@@ -19,6 +19,14 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		a.updateTrayLanguage(lang)
 		return map[string]any{"ok": true}, nil
 
+	case "app.openExternal":
+		rawURL, _ := payload["url"].(string)
+		if !strings.HasPrefix(rawURL, "https://") && !strings.HasPrefix(rawURL, "http://") {
+			return nil, fmt.Errorf("invalid url %q", rawURL)
+		}
+		a.openExternal(rawURL)
+		return map[string]any{"ok": true}, nil
+
 	case "prefs.get":
 		a.mu.RLock()
 		prefs := a.prefs
@@ -39,6 +47,12 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		}
 		if v, ok := payload["language"].(string); ok {
 			next.Language = normalizeUILanguage(v)
+		}
+		if v, ok := payload["autoUpdateCheck"].(bool); ok {
+			next.AutoUpdateCheck = boolPtr(v)
+		}
+		if v, ok := payload["dismissedUpdateVersion"].(string); ok {
+			next.DismissedUpdateVersion = strings.TrimSpace(v)
 		}
 		err := saveUIPrefs(a.stateDir, next)
 		if err == nil {

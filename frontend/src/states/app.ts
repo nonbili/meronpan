@@ -19,6 +19,8 @@ export interface UIPrefs {
   targetLanguage: string;
   theme?: ThemeMode;
   language?: string;
+  autoUpdateCheck?: boolean;
+  dismissedUpdateVersion?: string;
 }
 
 const LANG_CACHE_KEY = "meronpan-language-cache";
@@ -51,6 +53,8 @@ bootstrapDocumentLanguage();
 export const appInfo$ = observable<AppInfo | null>(null);
 export const theme$ = observable<ThemeMode>("system");
 export const language$ = observable<SupportedI18nLanguage | null>(null);
+export const autoUpdateCheck$ = observable<boolean>(true);
+export const dismissedUpdateVersion$ = observable<string | null>(null);
 export const settingsOpen$ = observable<boolean>(false);
 
 export async function setTheme(mode: ThemeMode): Promise<void> {
@@ -90,11 +94,36 @@ export async function setLanguage(
   }
 }
 
+export async function setAutoUpdateCheck(enabled: boolean): Promise<void> {
+  autoUpdateCheck$.set(enabled);
+  try {
+    await invoke<UIPrefs>("prefs.set", { autoUpdateCheck: enabled });
+  } catch {
+    // Ignore persistence failure in UI.
+  }
+}
+
+export async function setDismissedUpdateVersion(
+  version: string | null,
+): Promise<void> {
+  const normalized = version?.trim() || null;
+  dismissedUpdateVersion$.set(normalized);
+  try {
+    await invoke<UIPrefs>("prefs.set", {
+      dismissedUpdateVersion: normalized ?? "",
+    });
+  } catch {
+    // Ignore persistence failure in UI.
+  }
+}
+
 export function resetAppMetaState(): void {
   appInfo$.set(null);
   theme$.set("system");
   applyTheme("system");
   language$.set(null);
+  autoUpdateCheck$.set(true);
+  dismissedUpdateVersion$.set(null);
   try {
     localStorage.removeItem(LANG_CACHE_KEY);
   } catch {

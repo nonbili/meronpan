@@ -118,6 +118,20 @@ export function defaultMockResponses(
           installed: false,
           ready: false,
         };
+      case "update.status":
+        return {
+          state: "idle",
+          channel: "tarball",
+          managed: false,
+          supported: false,
+          currentVersion: "0.1.0",
+          latestVersion: "",
+          pubDate: "",
+          downloaded: 0,
+          total: 0,
+          error: "",
+          releasesUrl: "https://github.com/nonbili/meronpan/releases/latest",
+        };
       default:
         return null;
     }

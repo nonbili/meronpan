@@ -6,6 +6,8 @@ import {
   type AppInfo,
   appInfo$,
   applyLanguagePreference,
+  autoUpdateCheck$,
+  dismissedUpdateVersion$,
   resetAppMetaState,
   settingsOpen$,
   theme$,
@@ -32,6 +34,7 @@ import {
   resetTranslationState,
   targetLanguage$,
 } from "./translation";
+import { loadUpdateStatus, resetUpdateState } from "./update";
 
 interface LanguagesResponse {
   tags?: string[];
@@ -77,6 +80,10 @@ export async function initializeAppState(): Promise<void> {
   const savedUILang = normalizeI18nLanguage(prefs.language);
   applyLanguagePreference(savedUILang, true);
 
+  autoUpdateCheck$.set(prefs.autoUpdateCheck !== false);
+  dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
+  void loadUpdateStatus();
+
   const savedLang = prefs.targetLanguage?.trim() ?? "";
   if (savedLang && (tags.length === 0 || tags.includes(savedLang))) {
     targetLanguage$.set(savedLang);
@@ -118,5 +125,6 @@ export function resetAppStateForTests(): void {
   resetBergamotState();
   resetArgosState();
   resetMCPState();
+  resetUpdateState();
   resetAppMetaState();
 }

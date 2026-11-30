@@ -316,6 +316,15 @@ jobs:
             echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
           fi
 
+      - name: generate update manifest
+        run: |
+          set -euo pipefail
+          VER=$(jq -r '.info.productVersion' wails.json)
+          scripts/gen-latest-json.sh "$VER" \
+            "https://github.com/${{ github.repository }}/releases/download/v$VER" \
+            dist > dist/latest.json
+          cat dist/latest.json
+
       - name: release
         uses: softprops/action-gh-release@v2
         with:

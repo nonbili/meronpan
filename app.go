@@ -84,9 +84,15 @@ type App struct {
 	quitFn        func()
 	emitFn        func(name string, data any)
 	trayLangFn    func(lang string)
+	openURLFn     func(url string)
 	stateDir      string
 	prefs         UIPrefs
 	windowTracker *windowTracker
+
+	updateChannelOnce  sync.Once
+	updateChannelValue updateChannel
+	updaterOnce        sync.Once
+	updater            *updater
 
 	driver   server.Driver
 	bergamot *bergamot.Engine
@@ -162,6 +168,21 @@ func (a *App) updateTrayLanguage(lang string) {
 	}
 }
 
+func (a *App) bindOpenExternal(fn func(url string)) {
+	a.mu.Lock()
+	a.openURLFn = fn
+	a.mu.Unlock()
+}
+
+func (a *App) openExternal(rawURL string) {
+	a.mu.RLock()
+	fn := a.openURLFn
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(rawURL)
+	}
+}
+
 func (a *App) baseContext() context.Context {
 	if a.ctx != nil {
 		return a.ctx
@@ -177,6 +198,8 @@ func (a *App) defaultEngine() string {
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	sweepReplacedExecutable()
+	cleanupUpdateCache()
 	a.mu.Lock()
 	a.prefs = loadUIPrefs(a.stateDir)
 	if a.bergamot == nil {
@@ -445,8 +468,10 @@ func (a *App) Invoke(command string, payload map[string]any) (any, error) {
 		payload = map[string]any{}
 	}
 	switch {
-	case command == "app.info" || command == "app.setLanguage" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
+	case command == "app.info" || command == "app.setLanguage" || command == "app.openExternal" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
 		return a.handlePrefsCommand(command, payload)
+	case strings.HasPrefix(command, "update."):
+		return a.handleUpdateCommand(command)
 	case strings.HasPrefix(command, "translate."):
 		return a.handleTranslateCommand(command, payload)
 	case strings.HasPrefix(command, "mcp.") || strings.HasPrefix(command, "pairing."):

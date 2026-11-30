@@ -8,6 +8,7 @@ import { ArgosSection } from "./settings/ArgosSection";
 import { ConnectedAppsSection } from "./settings/ConnectedAppsSection";
 import { EngineSection } from "./settings/EngineSection";
 import { OnDeviceLanguagesSection } from "./settings/OnDeviceLanguagesSection";
+import { UpdateSection } from "./settings/UpdateSection";
 
 export function SettingsModal() {
   const { t } = useTranslation();
@@ -58,6 +59,7 @@ export function SettingsModal() {
           <OnDeviceLanguagesSection />
           <ArgosSection />
           <ConnectedAppsSection />
+          <UpdateSection />
         </div>
       </div>
     </div>

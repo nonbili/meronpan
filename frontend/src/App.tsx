@@ -8,11 +8,13 @@ import { ResultPane } from "./components/ResultPane";
 import { SettingsModal } from "./components/SettingsModal";
 import { SourcePane } from "./components/SourcePane";
 import { StatusLine } from "./components/StatusLine";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { startBergamotBridge } from "./lib/bergamotBridge";
 import { invoke, subscribeEvent } from "./lib/bridge";
 import { useTranslation } from "./lib/i18n";
 import { subscribeSystemTheme } from "./lib/theme";
-import { theme$ } from "./states/app";
+import type { UpdateStatus } from "./lib/update";
+import { autoUpdateCheck$, theme$ } from "./states/app";
 import {
   handleArgosInstallProgressEvent,
   handleArgosPairProgressEvent,
@@ -36,11 +38,16 @@ import {
   targetLanguage$,
   targetPickerOpen$,
 } from "./states/translation";
+import { applyUpdateStatus, runUpdateCheck } from "./states/update";
+
+const UPDATE_FIRST_CHECK_DELAY_MS = 30_000;
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export { resetAppStateForTests };
 
 export function App() {
   const { t } = useTranslation();
+  const autoUpdateCheck = useValue(autoUpdateCheck$);
   const languageTags = useValue(languageTags$);
   const sourceTag = useValue(sourceLanguage$);
   const targetTag = useValue(targetLanguage$);
@@ -76,6 +83,9 @@ export function App() {
       "argos.downloadProgress",
       handleArgosPairProgressEvent,
     );
+    const offUpdate = subscribeEvent("update.status", (status) => {
+      applyUpdateStatus(status as UpdateStatus);
+    });
 
     const onResize = () => {
       void invoke("window.resized").catch(() => undefined);
@@ -91,8 +101,25 @@ export function App() {
       offPairProgress();
       offArgosInstall();
       offArgosPair();
+      offUpdate();
     };
   }, []);
+
+  useEffect(() => {
+    if (!autoUpdateCheck) return;
+    const first = window.setTimeout(
+      () => void runUpdateCheck(),
+      UPDATE_FIRST_CHECK_DELAY_MS,
+    );
+    const repeat = window.setInterval(
+      () => void runUpdateCheck(),
+      UPDATE_CHECK_INTERVAL_MS,
+    );
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(repeat);
+    };
+  }, [autoUpdateCheck]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,6 +144,7 @@ export function App() {
   return (
     <div className="relative flex h-screen flex-col bg-surface text-primary">
       <LanguageBar />
+      <UpdateBanner />
       <StatusLine />
 
       <main className="grid flex-1 min-h-0 grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">

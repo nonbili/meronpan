@@ -9,11 +9,15 @@ import (
 
 // UIPrefs stores user-selected GUI defaults in <stateDir>/ui.json.
 type UIPrefs struct {
-	DefaultEngine  string `json:"defaultEngine"`
-	TargetLanguage string `json:"targetLanguage"`
-	Theme          string `json:"theme,omitempty"`    // "", "system", "light", or "dark"
-	Language       string `json:"language,omitempty"` // "" (system default) or supported locale code
+	DefaultEngine          string `json:"defaultEngine"`
+	TargetLanguage         string `json:"targetLanguage"`
+	Theme                  string `json:"theme,omitempty"`                  // "", "system", "light", or "dark"
+	Language               string `json:"language,omitempty"`               // "" (system default) or supported locale code
+	AutoUpdateCheck        *bool  `json:"autoUpdateCheck,omitempty"`        // nil defaults to true
+	DismissedUpdateVersion string `json:"dismissedUpdateVersion,omitempty"` // version whose update banner was dismissed
 }
+
+func boolPtr(v bool) *bool { return &v }
 
 func normalizeTheme(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -26,22 +30,30 @@ func normalizeTheme(raw string) string {
 	}
 }
 
+func defaultUIPrefs() UIPrefs {
+	return UIPrefs{Theme: "system", AutoUpdateCheck: boolPtr(true)}
+}
+
 func loadUIPrefs(stateDir string) UIPrefs {
 	if stateDir == "" {
-		return UIPrefs{Theme: "system"}
+		return defaultUIPrefs()
 	}
 	raw, err := os.ReadFile(filepath.Join(stateDir, "ui.json"))
 	if err != nil {
-		return UIPrefs{Theme: "system"}
+		return defaultUIPrefs()
 	}
 	var p UIPrefs
 	if err := json.Unmarshal(raw, &p); err != nil {
-		return UIPrefs{Theme: "system"}
+		return defaultUIPrefs()
 	}
 	p.DefaultEngine = strings.TrimSpace(p.DefaultEngine)
 	p.TargetLanguage = strings.TrimSpace(p.TargetLanguage)
 	p.Theme = normalizeTheme(p.Theme)
 	p.Language = normalizeUILanguage(p.Language)
+	if p.AutoUpdateCheck == nil {
+		p.AutoUpdateCheck = boolPtr(true)
+	}
+	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
 	return p
 }
 
@@ -56,6 +68,10 @@ func saveUIPrefs(stateDir string, p UIPrefs) error {
 	p.TargetLanguage = strings.TrimSpace(p.TargetLanguage)
 	p.Theme = normalizeTheme(p.Theme)
 	p.Language = normalizeUILanguage(p.Language)
+	if p.AutoUpdateCheck == nil {
+		p.AutoUpdateCheck = boolPtr(true)
+	}
+	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
 	raw, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err

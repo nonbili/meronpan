@@ -136,6 +136,9 @@ func main() {
 			native.Event.Emit(name, data)
 		},
 	)
+	app.bindOpenExternal(func(rawURL string) {
+		_ = native.Browser.OpenURL(rawURL)
+	})
 
 	if runtime.GOOS == "darwin" {
 		window.OnWindowEvent(events.Mac.WindowShow, func(_ *application.WindowEvent) {
