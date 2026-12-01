@@ -87,7 +87,7 @@ func (d *Driver) translateCLI(ctx context.Context, spec BackendSpec, binary stri
 	}()
 
 	// Deliver prompt strictly via stdin (never argv).
-	promptText := BuildPrompt(req.Text, req.TargetLanguage, req.SourceLanguage)
+	promptText := BuildPrompt(req.TranslationSegments(), req.TargetLanguage, req.SourceLanguage)
 	if _, err := io.WriteString(proc.Stdin, promptText); err != nil {
 		close(done)
 		killNow()

@@ -63,6 +63,7 @@ Tests that download real engines or call real agents are opt-in:
 | --- | --- |
 | `MERONPAN_TEST_REAL_BERGAMOT=1` | download Firefox Translations and translate (needs `bun`) |
 | `MERONPAN_TEST_REAL_ARGOS=1` | install the Argos runtime and a model, then translate |
+| `MERONPAN_TEST_REAL_APPLE=1` | build the Swift helper and translate on-device via Apple Translation (macOS 26+) |
 | `MERONPAN_REAL_AGENT_TEST=1` | translate with installed agents and check their tool lockdown; `MERONPAN_REAL_BACKEND=agy\|claude\|codex` picks one |
 
 ## Layout
@@ -75,6 +76,7 @@ Tests that download real engines or call real agents are opt-in:
 | `server/` | MCP server, the localhost Streamable HTTP service with pairing, and the `Driver` interface |
 | `bergamot/` | Firefox Translations: model registry, downloads, WebView worker bridge, engine selection |
 | `argos/` | Argos Translate: Python runtime install, model downloads, worker |
+| `appletranslate/` | Apple Translation (macOS 26+): Swift NDJSON sidecar helper and Go engine |
 | `acp/` | coding agents: `agy` over ACP, Claude Code and Codex through their CLIs, with tools locked down |
 | `textseg/` | hard-wrap aware text segmentation shared by the engines |
 

@@ -25,7 +25,7 @@ export function resolveEffectiveBackend(
     if (match) return match;
     return null;
   }
-  return backends.find((b) => b.available) ?? null;
+  return backends.find((b) => b.available && b.id !== "apple") ?? null;
 }
 
 export function firstAvailableAgentBackend(

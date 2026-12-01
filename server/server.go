@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nonbili/meronpan/protocol"
+	"github.com/nonbili/meronpan/textseg"
 )
 
 const (
@@ -156,6 +157,7 @@ func NewServer(opts Options) *mcp.Server {
 
 		res, err := driver.Translate(callCtx, TranslateRequest{
 			Text:           input.Text,
+			Segments:       textseg.MailTranslationSegments(input.Text),
 			TargetLanguage: target,
 			SourceLanguage: source,
 			Backend:        strings.TrimSpace(input.Backend),

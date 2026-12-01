@@ -289,3 +289,93 @@ func TestCompositeDriverArgosOnDeviceFallback(t *testing.T) {
 		t.Fatalf("expected argos result, got %+v err=%v", res, err)
 	}
 }
+
+type fakeAppleEngine struct {
+	available bool
+	err       error
+	calls     int
+}
+
+func (f *fakeAppleEngine) Available() bool { return f.available }
+func (f *fakeAppleEngine) Translate(_ context.Context, req meronpan.TranslateRequest, _ meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
+	f.calls++
+	if f.err != nil {
+		return meronpan.TranslateResult{}, f.err
+	}
+	return meronpan.TranslateResult{
+		Text:           "APPLE:" + req.Text,
+		SourceLanguage: "en",
+		Backend:        AppleBackendID,
+	}, nil
+}
+func (f *fakeAppleEngine) Close() error { return nil }
+
+func TestCompositeDriverAppleOptInAndNoFallback(t *testing.T) {
+	fb := &fakeFallbackDriver{
+		backends: []protocol.BackendInfo{
+			{ID: "claude", Name: "Claude Code", Available: true, OnDevice: false},
+		},
+	}
+
+	// 1. When unavailable, Apple is omitted from Backends() completely.
+	appleEng := &fakeAppleEngine{available: false}
+	userPref := ""
+	drv := NewCompositeDriver(nil, fb, func() string { return userPref }).WithApple(appleEng)
+	for _, b := range drv.Backends(t.Context()) {
+		if b.ID == AppleBackendID {
+			t.Fatalf("unavailable apple backend must be hidden from Backends(), got %+v", b)
+		}
+	}
+	if active := drv.ActiveBackend(t.Context(), AppleBackendID); active != nil {
+		t.Fatalf("expected nil ActiveBackend for unavailable apple, got %+v", active)
+	}
+
+	// 2. When available, Apple is listed in Backends(), but Automatic mode NEVER picks it.
+	appleEng.available = true
+	var foundApple bool
+	for _, b := range drv.Backends(t.Context()) {
+		if b.ID == AppleBackendID && b.Available && b.OnDevice {
+			foundApple = true
+		}
+	}
+	if !foundApple {
+		t.Fatalf("expected available apple backend in Backends(): %+v", drv.Backends(t.Context()))
+	}
+	if active := drv.ActiveBackend(t.Context(), ""); active == nil || active.ID != "claude" {
+		t.Fatalf("Automatic mode must not select apple, got %+v", active)
+	}
+
+	// 3. Explicit Backend="apple" translates via Apple and never falls back on error.
+	res, err := drv.Translate(t.Context(), meronpan.TranslateRequest{
+		Text:           "hello",
+		TargetLanguage: "ja",
+		Backend:        AppleBackendID,
+	}, nil)
+	if err != nil || res.Backend != AppleBackendID || res.Text != "APPLE:hello" {
+		t.Fatalf("explicit apple translate got %+v err=%v", res, err)
+	}
+
+	appleEng.err = &meronpan.ProblemError{Problem: protocol.ProblemLanguageNotInstalled}
+	_, err = drv.Translate(t.Context(), meronpan.TranslateRequest{
+		Text:           "hello",
+		TargetLanguage: "ja",
+		Backend:        AppleBackendID,
+	}, nil)
+	prob, ok := meronpan.ProblemOf(err)
+	if !ok || prob != protocol.ProblemLanguageNotInstalled {
+		t.Fatalf("expected ProblemLanguageNotInstalled, got %v", err)
+	}
+	if len(fb.calls) != 0 {
+		t.Fatalf("apple failure must never fall back to cloud agent, got %v", fb.calls)
+	}
+
+	// 4. User default="apple" selects Apple when available, returns nil when unavailable.
+	userPref = AppleBackendID
+	if active := drv.ActiveBackend(t.Context(), ""); active == nil || active.ID != AppleBackendID {
+		t.Fatalf("expected user default apple, got %+v", active)
+	}
+	appleEng.available = false
+	if active := drv.ActiveBackend(t.Context(), ""); active != nil {
+		t.Fatalf("unavailable user default apple must not fall back, got %+v", active)
+	}
+}

@@ -338,7 +338,7 @@ func (w *backendWorker) translate(ctx context.Context, req meronpan.TranslateReq
 		}
 	}()
 
-	promptText := BuildPrompt(req.Text, req.TargetLanguage, req.SourceLanguage)
+	promptText := BuildPrompt(req.TranslationSegments(), req.TargetLanguage, req.SourceLanguage)
 	_, err = conn.Prompt(turnCtx, acpsdk.PromptRequest{
 		SessionId: sessionID,
 		Prompt:    []acpsdk.ContentBlock{acpsdk.TextBlock(promptText)},

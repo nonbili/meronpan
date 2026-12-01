@@ -155,6 +155,10 @@ jobs:
           if [ -n "${KEYCHAIN_PATH:-}" ] && [ -n "${TEAM_ID:-}" ]; then
             SIGNING_IDENTITY="Developer ID Application: Nonbili Inc. ($TEAM_ID)"
             codesign --force --options runtime --timestamp \
+              --identifier "jp.nonbili.meronpan.apple-translate" \
+              --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" \
+              "$APP_PATH/Contents/MacOS/meronpan-apple-translate"
+            codesign --force --options runtime --timestamp \
               --entitlements build/darwin/Entitlements.plist \
               --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" "$APP_PATH"
             codesign --verify --deep --strict --verbose=4 "$APP_PATH"

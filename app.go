@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nonbili/meronpan/acp"
+	"github.com/nonbili/meronpan/appletranslate"
 	"github.com/nonbili/meronpan/argos"
 	"github.com/nonbili/meronpan/bergamot"
 	"github.com/nonbili/meronpan/server"
@@ -97,6 +98,7 @@ type App struct {
 	driver   server.Driver
 	bergamot *bergamot.Engine
 	argos    *argos.Engine
+	apple    *appletranslate.Engine
 	httpMCP  *server.HTTPService
 
 	// In-memory MCP pair sharing a.driver so GUI translations execute through
@@ -218,12 +220,19 @@ func (a *App) Startup(ctx context.Context) {
 			DetectLanguage: a.bergamot.DetectLanguage,
 		})
 	}
+	if a.apple == nil {
+		a.apple = appletranslate.NewEngine(appletranslate.EngineOptions{
+			DetectLanguage: a.bergamot.DetectLanguage,
+		})
+	}
 	if a.driver == nil {
 		acpDrv := acp.NewDriver(acp.Options{
 			StateDir:       a.stateDir,
 			DefaultBackend: a.defaultEngine,
 		})
-		a.driver = bergamot.NewCompositeDriver(a.bergamot, acpDrv, a.defaultEngine).WithArgos(a.argos)
+		a.driver = bergamot.NewCompositeDriver(a.bergamot, acpDrv, a.defaultEngine).
+			WithArgos(a.argos).
+			WithApple(a.apple)
 	}
 	if a.httpMCP == nil {
 		a.httpMCP = server.NewHTTPService(server.HTTPOptions{

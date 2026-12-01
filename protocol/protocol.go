@@ -20,21 +20,23 @@ const (
 
 // Problem is a machine-readable failure code returned in structured tool output.
 // Clients localize these codes; meronpan never returns user-facing prose.
-// Additive codes (offline, download_failed, unsupported_language) were added
-// without bumping ProtocolVersion "1"; older clients fall back to generic error text.
+// Additive codes (offline, download_failed, unsupported_language,
+// language_not_installed) were added without bumping ProtocolVersion "1";
+// older clients fall back to generic error text.
 type Problem string
 
 const (
-	ProblemAgentNotFound       Problem = "agent_not_found"
-	ProblemAgentAuth           Problem = "agent_auth"
-	ProblemUnknownLanguage     Problem = "unknown_language"
-	ProblemUnsupportedLanguage Problem = "unsupported_language"
-	ProblemOffline             Problem = "offline"
-	ProblemDownloadFailed      Problem = "download_failed"
-	ProblemBadOutput           Problem = "bad_output"
-	ProblemTooLong             Problem = "too_long"
-	ProblemTimeout             Problem = "timeout"
-	ProblemFailed              Problem = "failed"
+	ProblemAgentNotFound        Problem = "agent_not_found"
+	ProblemAgentAuth            Problem = "agent_auth"
+	ProblemUnknownLanguage      Problem = "unknown_language"
+	ProblemUnsupportedLanguage  Problem = "unsupported_language"
+	ProblemLanguageNotInstalled Problem = "language_not_installed"
+	ProblemOffline              Problem = "offline"
+	ProblemDownloadFailed       Problem = "download_failed"
+	ProblemBadOutput            Problem = "bad_output"
+	ProblemTooLong              Problem = "too_long"
+	ProblemTimeout              Problem = "timeout"
+	ProblemFailed               Problem = "failed"
 )
 
 // BackendRef identifies a translation backend.

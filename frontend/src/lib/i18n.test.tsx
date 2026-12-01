@@ -8,12 +8,15 @@ import {
   installMockBridge,
 } from "../test-helpers";
 import i18n, {
+  displayEngineName,
   normalizeI18nLanguage,
+  problemMessage,
   resolveActiveLanguage,
   resolveI18nLanguageFromWebLocale,
   supportedI18nLanguages,
   t,
 } from "./i18n";
+import { resolveEffectiveBackend } from "../states/engines";
 import { displayLanguageName } from "./languages";
 
 // Full canonical tag union across Firefox Translations (models.json) and
@@ -260,5 +263,40 @@ describe("i18n", () => {
     });
     expect(document.documentElement.lang).toBe("ar");
     expect(document.documentElement.dir).toBe("rtl");
+  });
+
+  it("localizes Apple Translation labels and keeps it opt-in in Automatic mode", () => {
+    expect(
+      displayEngineName({
+        id: "apple",
+        name: "Apple Translation (on-device)",
+      }),
+    ).toBe("On device (Apple)");
+    expect(problemMessage("language_not_installed")).toContain(
+      "System Settings",
+    );
+
+    const backends = [
+      {
+        id: "bergamot",
+        name: "On device",
+        available: false,
+        onDevice: true,
+      },
+      {
+        id: "apple",
+        name: "Apple Translation (on-device)",
+        available: true,
+        onDevice: true,
+      },
+      {
+        id: "claude",
+        name: "Claude Code",
+        available: true,
+        onDevice: false,
+      },
+    ];
+    expect(resolveEffectiveBackend(backends, "")?.id).toBe("claude");
+    expect(resolveEffectiveBackend(backends, "apple")?.id).toBe("apple");
   });
 });

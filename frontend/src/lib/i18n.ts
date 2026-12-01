@@ -28,6 +28,7 @@ export type ProblemCode =
   | "agent_auth"
   | "unknown_language"
   | "unsupported_language"
+  | "language_not_installed"
   | "offline"
   | "download_failed"
   | "bad_output"
@@ -250,6 +251,7 @@ export function displayEngineName(
 ): string {
   if (backend.id === "bergamot") return translate("engine.bergamot");
   if (backend.id === "argos") return translate("engine.argos");
+  if (backend.id === "apple") return translate("engine.apple");
   return PRODUCT_ENGINE_NAMES[backend.id] ?? backend.name;
 }
 
@@ -279,6 +281,7 @@ const KNOWN_PROBLEMS = new Set<string>([
   "agent_auth",
   "unknown_language",
   "unsupported_language",
+  "language_not_installed",
   "offline",
   "download_failed",
   "bad_output",
