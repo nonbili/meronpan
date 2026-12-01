@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+    # TMP: build (sign + notarize) on the mac branch without releasing. Remove before merging.
+    branches:
+      - mac
   workflow_dispatch:
 
 permissions:
@@ -294,6 +297,8 @@ jobs:
 
   release:
     needs: build
+    # TMP: skip releasing for the mac branch test builds. Remove before merging.
+    if: github.ref != 'refs/heads/mac'
     runs-on: ubuntu-latest
 
     steps:
