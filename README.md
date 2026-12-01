@@ -24,7 +24,8 @@ Download installers from GitHub.
 **On your device.** Meronpan uses Firefox Translations, Mozilla's translation
 engine. Each language downloads once, the first time you need it, and after
 that nothing leaves your computer. For languages it doesn't cover, you can set
-up Argos Translate in Settings.
+up Argos Translate in Settings. On macOS 26+, you can also pick Apple
+Translation from the engine menu.
 
 **With a coding agent.** Pick Antigravity, Claude Code or Codex if you have one
 installed. Your text goes to that service under your own account, with the

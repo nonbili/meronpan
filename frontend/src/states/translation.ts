@@ -370,7 +370,11 @@ export async function runTranslation(options?: {
     if (activeRequestId !== requestId) return;
 
     if (res?.problem) {
-      if (res.problem === "unsupported_language" && !argosInstalled) {
+      if (
+        res.problem === "unsupported_language" &&
+        effective.id !== "apple" &&
+        !argosInstalled
+      ) {
         try {
           const argosCheck = await invoke<ArgosCheckResult>("argos.check", {
             text,

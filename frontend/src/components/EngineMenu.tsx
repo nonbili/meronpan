@@ -53,7 +53,7 @@ export function EngineMenu({
   }, [open]);
 
   const effective = resolveEffectiveBackend(backends, selectedEngine);
-  const firstAvailable = backends.find((b) => b.available);
+  const firstAvailable = resolveEffectiveBackend(backends, "");
   const buttonLabel = !effective
     ? t("translator.noEngineAvailable")
     : selectedEngine

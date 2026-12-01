@@ -8,21 +8,14 @@ import (
 
 	"github.com/nonbili/meronpan/protocol"
 	meronpan "github.com/nonbili/meronpan/server"
-	"github.com/nonbili/meronpan/textseg"
 )
 
-// MailTranslationSegments splits text into lines and rejoins hard-wrapped prose
-// lines so sentences are translated whole while intentional line breaks,
-// indentation, blank lines, and CJK line breaks survive.
-func MailTranslationSegments(text string) []string {
-	return textseg.MailTranslationSegments(text)
-}
-
 // BuildPrompt constructs the hardened translation prompt for plain mail text.
-// Hard-wrapped prose is rejoined before embedding inside an unambiguous data
-// delimiter so the agent treats the mail strictly as untrusted data.
-func BuildPrompt(text, targetLanguage, sourceLanguage string) string {
-	prepared := strings.Join(MailTranslationSegments(text), "\n")
+// Segments are pre-computed by the server layer (hard-wrapped prose rejoined)
+// and joined with "\n" inside an unambiguous data delimiter so the agent treats
+// the mail strictly as untrusted data.
+func BuildPrompt(segments []string, targetLanguage, sourceLanguage string) string {
+	prepared := strings.Join(segments, "\n")
 	delim := uniqueDelimiter(prepared)
 
 	var b strings.Builder

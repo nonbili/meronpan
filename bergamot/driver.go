@@ -14,10 +14,15 @@ const (
 	// (defined here to avoid a circular import between bergamot and argos).
 	ArgosBackendID   = "argos"
 	ArgosBackendName = "Argos Translate (on-device)"
+
+	// AppleBackendID and AppleBackendName match appletranslate.BackendID / BackendName
+	// (defined here to avoid a circular import between bergamot and appletranslate).
+	AppleBackendID   = "apple"
+	AppleBackendName = "Apple Translation (on-device)"
 )
 
-// OnDeviceEngine is implemented by secondary on-device engines (e.g. Argos)
-// that can be composed alongside Bergamot inside CompositeDriver.
+// OnDeviceEngine is implemented by secondary on-device engines (e.g. Argos,
+// Apple Translation) that can be composed alongside Bergamot inside CompositeDriver.
 type OnDeviceEngine interface {
 	Available() bool
 	Translate(ctx context.Context, req meronpan.TranslateRequest, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error)
@@ -25,23 +30,27 @@ type OnDeviceEngine interface {
 }
 
 // CompositeDriver combines the on-device Bergamot engine, optional on-device
-// Argos engine, and fallback cloud agent driver (acp.Driver) behind a single
-// server.Driver interface.
+// Argos and Apple Translation engines, and fallback cloud agent driver
+// (acp.Driver) behind a single server.Driver interface.
 //
 // Privacy invariant: on-device translation NEVER silently falls back to a cloud
 // agent, and an unavailable user default NEVER silently picks another backend.
 // In automatic mode (empty request.Backend and empty userDefault), Bergamot may
 // fall back to Argos ONLY because both are on-device (OnDevice: true), and
 // TranslateResult.Backend reports whichever on-device engine served the call.
+// Apple Translation is strictly opt-in: it is only advertised when available
+// (macOS 26+ with helper binary present), is never chosen automatically, and
+// never falls back to or from any other engine.
 type CompositeDriver struct {
 	bergamot       *Engine
 	argos          OnDeviceEngine
+	apple          OnDeviceEngine
 	fallback       meronpan.Driver
 	defaultBackend func() string
 }
 
 // NewCompositeDriver constructs a single server.Driver exposing Bergamot,
-// optional Argos, and fallback agent backends.
+// optional secondary on-device engines, and fallback agent backends.
 func NewCompositeDriver(engine *Engine, fallback meronpan.Driver, defaultBackend func() string) *CompositeDriver {
 	return &CompositeDriver{
 		bergamot:       engine,
@@ -53,6 +62,12 @@ func NewCompositeDriver(engine *Engine, fallback meronpan.Driver, defaultBackend
 // WithArgos attaches the optional on-device Argos engine to CompositeDriver.
 func (d *CompositeDriver) WithArgos(argosEngine OnDeviceEngine) *CompositeDriver {
 	d.argos = argosEngine
+	return d
+}
+
+// WithApple attaches the optional on-device Apple Translation engine to CompositeDriver.
+func (d *CompositeDriver) WithApple(appleEngine OnDeviceEngine) *CompositeDriver {
+	d.apple = appleEngine
 	return d
 }
 
@@ -72,6 +87,14 @@ func (d *CompositeDriver) argosRef() *protocol.BackendRef {
 	}
 }
 
+func (d *CompositeDriver) appleRef() *protocol.BackendRef {
+	return &protocol.BackendRef{
+		ID:       AppleBackendID,
+		Name:     AppleBackendName,
+		OnDevice: true,
+	}
+}
+
 func (d *CompositeDriver) userDefault() string {
 	if d.defaultBackend == nil {
 		return ""
@@ -79,7 +102,8 @@ func (d *CompositeDriver) userDefault() string {
 	return strings.TrimSpace(d.defaultBackend())
 }
 
-// Backends lists Bergamot, Argos (both on-device), followed by all fallback agents.
+// Backends lists Bergamot, Argos, Apple Translation (only when available on
+// macOS 26+ with helper binary present), followed by all fallback agents.
 func (d *CompositeDriver) Backends(ctx context.Context) []protocol.BackendInfo {
 	out := []protocol.BackendInfo{
 		{
@@ -94,6 +118,14 @@ func (d *CompositeDriver) Backends(ctx context.Context) []protocol.BackendInfo {
 			Available: d.argos != nil && d.argos.Available(),
 			OnDevice:  true,
 		},
+	}
+	if d.apple != nil && d.apple.Available() {
+		out = append(out, protocol.BackendInfo{
+			ID:        AppleBackendID,
+			Name:      AppleBackendName,
+			Available: true,
+			OnDevice:  true,
+		})
 	}
 	if d.fallback != nil {
 		out = append(out, d.fallback.Backends(ctx)...)
@@ -114,6 +146,12 @@ func (d *CompositeDriver) ActiveBackend(ctx context.Context, requested string) *
 	if req == ArgosBackendID {
 		if d.argos != nil && d.argos.Available() {
 			return d.argosRef()
+		}
+		return nil
+	}
+	if req == AppleBackendID {
+		if d.apple != nil && d.apple.Available() {
+			return d.appleRef()
 		}
 		return nil
 	}
@@ -144,6 +182,7 @@ func (d *CompositeDriver) ActiveBackend(ctx context.Context, requested string) *
 // Translate routes translation strictly honoring the on-device privacy invariant.
 // In automatic mode (empty request.Backend and empty user default), Bergamot
 // may fall back to Argos on unsupported_language because both are on-device.
+// Apple Translation never falls back to or from any other engine.
 // It never silently falls back to a cloud agent.
 func (d *CompositeDriver) Translate(ctx context.Context, req meronpan.TranslateRequest, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
 	requested := strings.TrimSpace(req.Backend)
@@ -164,6 +203,9 @@ func (d *CompositeDriver) Translate(ctx context.Context, req meronpan.TranslateR
 	if ref.ID == ArgosBackendID {
 		return d.argos.Translate(ctx, req, onProgress)
 	}
+	if ref.ID == AppleBackendID {
+		return d.apple.Translate(ctx, req, onProgress)
+	}
 	if d.fallback == nil {
 		return meronpan.TranslateResult{}, &meronpan.ProblemError{Problem: protocol.ProblemAgentNotFound}
 	}
@@ -172,7 +214,7 @@ func (d *CompositeDriver) Translate(ctx context.Context, req meronpan.TranslateR
 	return d.fallback.Translate(ctx, explicitReq, onProgress)
 }
 
-// Close closes Bergamot, Argos, and the fallback agent driver.
+// Close closes Bergamot, Argos, Apple Translation, and the fallback agent driver.
 func (d *CompositeDriver) Close() error {
 	var firstErr error
 	if d.bergamot != nil {
@@ -182,6 +224,11 @@ func (d *CompositeDriver) Close() error {
 	}
 	if d.argos != nil {
 		if err := d.argos.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	if d.apple != nil {
+		if err := d.apple.Close(); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}

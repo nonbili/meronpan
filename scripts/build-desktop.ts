@@ -150,6 +150,53 @@ if (os === "darwin") {
   await mkdir(`${bundle}/MacOS`, { recursive: true });
   await mkdir(`${bundle}/Resources`, { recursive: true });
   await copyFile(binary, `${bundle}/MacOS/meronpan`);
+
+  const helperSrc = resolve(root, "appletranslate/helper/main.swift");
+  const helperOut = `${bundle}/MacOS/meronpan-apple-translate`;
+  const buildAppleHelper = async (targetArch: string, output: string) => {
+    const swiftArch = targetArch === "amd64" ? "x86_64" : targetArch;
+    await run(
+      [
+        "xcrun",
+        "swiftc",
+        "-O",
+        "-parse-as-library",
+        "-swift-version",
+        "5",
+        "-target",
+        `${swiftArch}-apple-macos15.0`,
+        "-framework",
+        "Translation",
+        "-framework",
+        "NaturalLanguage",
+        helperSrc,
+        "-o",
+        output,
+      ],
+      root,
+      process.env,
+    );
+  };
+  if (arch === "universal") {
+    await buildAppleHelper("amd64", `${helperOut}-amd64`);
+    await buildAppleHelper("arm64", `${helperOut}-arm64`);
+    await run(
+      [
+        "lipo",
+        "-create",
+        "-output",
+        helperOut,
+        `${helperOut}-amd64`,
+        `${helperOut}-arm64`,
+      ],
+      root,
+      process.env,
+    );
+    await unlink(`${helperOut}-amd64`);
+    await unlink(`${helperOut}-arm64`);
+  } else {
+    await buildAppleHelper(arch, helperOut);
+  }
   await run(
     [
       "wails3",

@@ -15,7 +15,6 @@ import (
 
 	"github.com/nonbili/meronpan/protocol"
 	meronpan "github.com/nonbili/meronpan/server"
-	"github.com/nonbili/meronpan/textseg"
 )
 
 const (
@@ -357,8 +356,8 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		modelURLs = append(modelURLs, m)
 	}
 
-	// Step 4: Segment text (rejoining hard-wrapped prose) and translate in worker.
-	segments := textseg.MailTranslationSegments(req.Text)
+	// Step 4: Translate pre-segmented text in worker.
+	segments := req.TranslationSegments()
 	trReply, err := e.runJob(ctx, JobRequest{
 		Type:     "translate",
 		Segments: segments,

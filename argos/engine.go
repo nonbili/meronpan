@@ -19,7 +19,6 @@ import (
 	"github.com/nonbili/meronpan/bergamot"
 	"github.com/nonbili/meronpan/protocol"
 	meronpan "github.com/nonbili/meronpan/server"
-	"github.com/nonbili/meronpan/textseg"
 )
 
 //go:embed worker.py
@@ -378,7 +377,7 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		})
 	}
 
-	segments := textseg.MailTranslationSegments(req.Text)
+	segments := req.TranslationSegments()
 	resp, err := e.callWorker(ctx, workerRequest{
 		Type:     "translate",
 		Segments: segments,

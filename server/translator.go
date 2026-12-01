@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/nonbili/meronpan/protocol"
+	"github.com/nonbili/meronpan/textseg"
 )
 
 // ProgressFunc reports incremental translation progress to the MCP caller.
@@ -13,11 +14,24 @@ type ProgressFunc func(progress, total float64)
 
 // TranslateRequest is passed to a Driver to translate plain text.
 type TranslateRequest struct {
-	Text           string
+	Text string
+	// Segments holds pre-computed lines from textseg.MailTranslationSegments(Text).
+	// Populated by server.NewServer; drivers should read it via TranslationSegments.
+	Segments       []string
 	TargetLanguage string
 	// SourceLanguage is optional; empty means detect.
 	SourceLanguage string
 	Backend        string
+}
+
+// TranslationSegments returns pre-computed Segments when present, falling back
+// to textseg.MailTranslationSegments(r.Text) for callers that invoke a Driver
+// directly without going through server.NewServer.
+func (r TranslateRequest) TranslationSegments() []string {
+	if len(r.Segments) > 0 {
+		return r.Segments
+	}
+	return textseg.MailTranslationSegments(r.Text)
 }
 
 // TranslateResult is returned by a Driver on a successful translation.
