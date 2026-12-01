@@ -15,17 +15,17 @@ Download installers from GitHub.
 
 ## Features
 
-- Translate privately on your device
+- Translate offline, privately, on your device
 - Or use the coding agent you already have
-- Translates your mail in Meron
+- Translate your mail in Meron
 
 ## How it works
 
 **On your device.** Meronpan uses Firefox Translations, Mozilla's translation
-engine. Each language downloads once, the first time you need it, and after
-that nothing leaves your computer. For languages it doesn't cover, you can set
-up Argos Translate in Settings. On macOS 26+, you can also pick Apple
-Translation from the engine menu.
+engine. Each language is a one-time download the first time you use it; after
+that, translation works offline and nothing leaves your computer. Argos
+Translate, set up in Settings, covers more languages, and on macOS 26+ you can
+also pick Apple Translation from the engine menu.
 
 **With a coding agent.** Pick Antigravity, Claude Code or Codex if you have one
 installed. Your text goes to that service under your own account, with the

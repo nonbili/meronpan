@@ -3,7 +3,7 @@
   "outputfilename": "meronpan",
   "info": {
     "productName": "Meronpan",
-    "productVersion": "0.1.2",
+    "productVersion": "0.1.3",
     "comments": "Local translator and MCP server"
   },
   "author": {
