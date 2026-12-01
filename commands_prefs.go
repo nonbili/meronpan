@@ -12,8 +12,8 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 			"name":       "Meronpan",
 			"version":    appVersion(),
 			"background": a.startInBackground,
-			// Only macOS can recolour a tray icon to suit the bar (template
-			// images); Wails gives Linux and Windows a fixed pixmap.
+			// macOS (template image) and Linux (symbolic icon) recolour a
+			// monochrome tray icon to suit the bar; Windows can't.
 			"trayMonochromeSupported": trayMonochromeSupported,
 		}, nil
 

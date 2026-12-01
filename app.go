@@ -277,6 +277,7 @@ func (a *App) Startup(ctx context.Context) {
 
 func (a *App) Shutdown() {
 	a.quitting.Store(true)
+	a.stopTray()
 
 	a.inFlightMu.Lock()
 	for id, cancel := range a.inFlight {

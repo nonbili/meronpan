@@ -15,7 +15,7 @@ type UIPrefs struct {
 	Language               string `json:"language,omitempty"`               // "" (system default) or supported locale code
 	AutoUpdateCheck        *bool  `json:"autoUpdateCheck,omitempty"`        // nil defaults to true
 	DismissedUpdateVersion string `json:"dismissedUpdateVersion,omitempty"` // version whose update banner was dismissed
-	TrayMonochrome         *bool  `json:"trayMonochrome,omitempty"`         // nil defaults to true; only macOS honours it
+	TrayMonochrome         *bool  `json:"trayMonochrome,omitempty"`         // nil defaults to true; ignored on Windows
 }
 
 func boolPtr(v bool) *bool { return &v }
