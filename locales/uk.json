@@ -66,6 +66,8 @@
   "settings.themeDark": "Темна",
   "settings.languageTitle": "Мова",
   "settings.languageSystem": "Системна за замовчуванням",
+  "settings.trayMonochrome": "Монохромна піктограма в треї",
+  "settings.trayMonochromeHint": "Використовувати чорно-білу піктограму в області сповіщень",
   "settings.onDeviceTitle": "Мови на пристрої",
   "settings.onDeviceTotalDisk": "Зайнято на диску: {size}",
   "settings.onDeviceDiskBreakdown": "Середовище: {runtime} · Моделі: {models}",

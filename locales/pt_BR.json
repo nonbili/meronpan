@@ -66,6 +66,8 @@
   "settings.themeDark": "Escuro",
   "settings.languageTitle": "Idioma",
   "settings.languageSystem": "Padrão do sistema",
+  "settings.trayMonochrome": "Ícone da bandeja monocromático",
+  "settings.trayMonochromeHint": "Combina com os outros ícones da barra, em preto ou branco.",
   "settings.onDeviceTitle": "Idiomas no dispositivo",
   "settings.onDeviceTotalDisk": "Disco usado: {size}",
   "settings.onDeviceDiskBreakdown": "Runtime: {runtime} · Modelos: {models}",

@@ -66,6 +66,8 @@
   "settings.themeDark": "Dunkel",
   "settings.languageTitle": "Sprache",
   "settings.languageSystem": "Systemstandard",
+  "settings.trayMonochrome": "Einfarbiges Symbol im Infobereich",
+  "settings.trayMonochromeHint": "Passt zu den anderen Symbolen in der Leiste, in Schwarz oder Weiß.",
   "settings.onDeviceTitle": "Lokale Sprachen",
   "settings.onDeviceTotalDisk": "Belegter Speicher: {size}",
   "settings.onDeviceDiskBreakdown": "Laufzeit: {runtime} · Modelle: {models}",

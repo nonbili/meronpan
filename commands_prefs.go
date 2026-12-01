@@ -12,6 +12,9 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 			"name":       "Meronpan",
 			"version":    appVersion(),
 			"background": a.startInBackground,
+			// Only macOS can recolour a tray icon to suit the bar (template
+			// images); Wails gives Linux and Windows a fixed pixmap.
+			"trayMonochromeSupported": trayMonochromeSupported,
 		}, nil
 
 	case "app.setLanguage":
@@ -54,11 +57,19 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		if v, ok := payload["dismissedUpdateVersion"].(string); ok {
 			next.DismissedUpdateVersion = strings.TrimSpace(v)
 		}
+		trayChanged := false
+		if v, ok := payload["trayMonochrome"].(bool); ok {
+			trayChanged = next.TrayMonochrome == nil || *next.TrayMonochrome != v
+			next.TrayMonochrome = boolPtr(v)
+		}
 		err := saveUIPrefs(a.stateDir, next)
 		if err == nil {
 			a.prefs = next
 		}
 		a.mu.Unlock()
+		if err == nil && trayChanged {
+			a.updateTrayIcon(*next.TrayMonochrome)
+		}
 		return next, err
 
 	case "window.resized":

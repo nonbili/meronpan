@@ -66,6 +66,8 @@
   "settings.themeDark": "ダーク",
   "settings.languageTitle": "言語",
   "settings.languageSystem": "システム設定",
+  "settings.trayMonochrome": "モノクロのトレイアイコン",
+  "settings.trayMonochromeHint": "バーの他のアイコンに合わせて黒または白で表示されます。",
   "settings.onDeviceTitle": "端末内の言語",
   "settings.onDeviceTotalDisk": "使用容量: {size}",
   "settings.onDeviceDiskBreakdown": "ランタイム: {runtime} · モデル: {models}",

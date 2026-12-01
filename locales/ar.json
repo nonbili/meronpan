@@ -66,6 +66,8 @@
   "settings.themeDark": "داكن",
   "settings.languageTitle": "اللغة",
   "settings.languageSystem": "افتراضي النظام",
+  "settings.trayMonochrome": "أيقونة علبة النظام أحادية اللون",
+  "settings.trayMonochromeHint": "تطابق الأيقونات الأخرى في الشريط، بالأبيض أو الأسود.",
   "settings.onDeviceTitle": "اللغات على الجهاز",
   "settings.onDeviceTotalDisk": "المساحة المستخدمة: {size}",
   "settings.onDeviceDiskBreakdown": "بيئة التشغيل: {runtime} · النماذج: {models}",

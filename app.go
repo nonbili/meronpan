@@ -85,6 +85,7 @@ type App struct {
 	quitFn        func()
 	emitFn        func(name string, data any)
 	trayLangFn    func(lang string)
+	trayIconFn    func(monochrome bool)
 	openURLFn     func(url string)
 	stateDir      string
 	prefs         UIPrefs
@@ -167,6 +168,21 @@ func (a *App) updateTrayLanguage(lang string) {
 	a.mu.RUnlock()
 	if fn != nil {
 		fn(lang)
+	}
+}
+
+func (a *App) bindTrayIconUpdater(fn func(monochrome bool)) {
+	a.mu.Lock()
+	a.trayIconFn = fn
+	a.mu.Unlock()
+}
+
+func (a *App) updateTrayIcon(monochrome bool) {
+	a.mu.RLock()
+	fn := a.trayIconFn
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(monochrome)
 	}
 }
 

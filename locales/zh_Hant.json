@@ -66,6 +66,8 @@
   "settings.themeDark": "深色",
   "settings.languageTitle": "語言",
   "settings.languageSystem": "系統預設",
+  "settings.trayMonochrome": "單色系統匣圖示",
+  "settings.trayMonochromeHint": "與列上的其他圖示一致，顯示為黑色或白色。",
   "settings.onDeviceTitle": "本機語言",
   "settings.onDeviceTotalDisk": "已用空間：{size}",
   "settings.onDeviceDiskBreakdown": "執行環境：{runtime} · 模型：{models}",

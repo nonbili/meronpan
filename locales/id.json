@@ -66,6 +66,8 @@
   "settings.themeDark": "Gelap",
   "settings.languageTitle": "Bahasa",
   "settings.languageSystem": "Default sistem",
+  "settings.trayMonochrome": "Ikon baki monokrom",
+  "settings.trayMonochromeHint": "Menyesuaikan dengan ikon lain di bilah, dalam warna hitam atau putih.",
   "settings.onDeviceTitle": "Bahasa di perangkat",
   "settings.onDeviceTotalDisk": "Disk digunakan: {size}",
   "settings.onDeviceDiskBreakdown": "Runtime: {runtime} · Model: {models}",

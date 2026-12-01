@@ -66,6 +66,8 @@
   "settings.themeDark": "Σκούρο",
   "settings.languageTitle": "Γλώσσα",
   "settings.languageSystem": "Προεπιλογή συστήματος",
+  "settings.trayMonochrome": "Μονόχρωμο εικονίδιο στην περιοχή ειδοποιήσεων",
+  "settings.trayMonochromeHint": "Ταιριάζει με τα άλλα εικονίδια της γραμμής, σε μαύρο ή λευκό.",
   "settings.onDeviceTitle": "Γλώσσες στη συσκευή",
   "settings.onDeviceTotalDisk": "Χώρος δίσκου: {size}",
   "settings.onDeviceDiskBreakdown": "Περιβάλλον εκτέλεσης: {runtime} · Μοντέλα: {models}",

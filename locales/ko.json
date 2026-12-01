@@ -66,6 +66,8 @@
   "settings.themeDark": "다크",
   "settings.languageTitle": "언어",
   "settings.languageSystem": "시스템 기본값",
+  "settings.trayMonochrome": "단색 트레이 아이콘",
+  "settings.trayMonochromeHint": "막대의 다른 아이콘에 맞춰 검은색 또는 흰색으로 표시됩니다.",
   "settings.onDeviceTitle": "온디바이스 언어",
   "settings.onDeviceTotalDisk": "디스크 사용량: {size}",
   "settings.onDeviceDiskBreakdown": "런타임: {runtime} · 모델: {models}",

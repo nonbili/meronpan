@@ -66,6 +66,8 @@
   "settings.themeDark": "Donker",
   "settings.languageTitle": "Taal",
   "settings.languageSystem": "Systeemstandaard",
+  "settings.trayMonochrome": "Monochroom systeemvakpictogram",
+  "settings.trayMonochromeHint": "Past bij de overige pictogrammen in de balk, in zwart of wit.",
   "settings.onDeviceTitle": "Talen op apparaat",
   "settings.onDeviceTotalDisk": "Schijfgebruik: {size}",
   "settings.onDeviceDiskBreakdown": "Runtime: {runtime} · Modellen: {models}",

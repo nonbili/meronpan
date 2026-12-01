@@ -66,6 +66,8 @@
   "settings.themeDark": "Тёмная",
   "settings.languageTitle": "Язык",
   "settings.languageSystem": "Системный",
+  "settings.trayMonochrome": "Одноцветный значок в трее",
+  "settings.trayMonochromeHint": "Чёрный или белый значок в стиле остальных значков панели.",
   "settings.onDeviceTitle": "Языки на устройстве",
   "settings.onDeviceTotalDisk": "Занято на диске: {size}",
   "settings.onDeviceDiskBreakdown": "Среда: {runtime} · Модели: {models}",

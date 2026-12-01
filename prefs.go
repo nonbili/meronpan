@@ -15,6 +15,7 @@ type UIPrefs struct {
 	Language               string `json:"language,omitempty"`               // "" (system default) or supported locale code
 	AutoUpdateCheck        *bool  `json:"autoUpdateCheck,omitempty"`        // nil defaults to true
 	DismissedUpdateVersion string `json:"dismissedUpdateVersion,omitempty"` // version whose update banner was dismissed
+	TrayMonochrome         *bool  `json:"trayMonochrome,omitempty"`         // nil defaults to true; only macOS honours it
 }
 
 func boolPtr(v bool) *bool { return &v }
@@ -31,7 +32,7 @@ func normalizeTheme(raw string) string {
 }
 
 func defaultUIPrefs() UIPrefs {
-	return UIPrefs{Theme: "system", AutoUpdateCheck: boolPtr(true)}
+	return UIPrefs{Theme: "system", AutoUpdateCheck: boolPtr(true), TrayMonochrome: boolPtr(true)}
 }
 
 func loadUIPrefs(stateDir string) UIPrefs {
@@ -53,6 +54,9 @@ func loadUIPrefs(stateDir string) UIPrefs {
 	if p.AutoUpdateCheck == nil {
 		p.AutoUpdateCheck = boolPtr(true)
 	}
+	if p.TrayMonochrome == nil {
+		p.TrayMonochrome = boolPtr(true)
+	}
 	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
 	return p
 }
@@ -70,6 +74,9 @@ func saveUIPrefs(stateDir string, p UIPrefs) error {
 	p.Language = normalizeUILanguage(p.Language)
 	if p.AutoUpdateCheck == nil {
 		p.AutoUpdateCheck = boolPtr(true)
+	}
+	if p.TrayMonochrome == nil {
+		p.TrayMonochrome = boolPtr(true)
 	}
 	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
 	raw, err := json.MarshalIndent(p, "", "  ")

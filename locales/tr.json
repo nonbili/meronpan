@@ -66,6 +66,8 @@
   "settings.themeDark": "Koyu",
   "settings.languageTitle": "Dil",
   "settings.languageSystem": "Sistem varsayılanı",
+  "settings.trayMonochrome": "Tek renkli sistem tepsisi simgesi",
+  "settings.trayMonochromeHint": "Çubuktaki diğer simgelerle uyumlu olarak siyah veya beyaz görünür.",
   "settings.onDeviceTitle": "Cihazdaki diller",
   "settings.onDeviceTotalDisk": "Kullanılan disk: {size}",
   "settings.onDeviceDiskBreakdown": "Çalışma zamanı: {runtime} · Modeller: {models}",

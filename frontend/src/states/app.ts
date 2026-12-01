@@ -12,6 +12,7 @@ export interface AppInfo {
   name: string;
   version: string;
   background: boolean;
+  trayMonochromeSupported?: boolean;
 }
 
 export interface UIPrefs {
@@ -21,6 +22,7 @@ export interface UIPrefs {
   language?: string;
   autoUpdateCheck?: boolean;
   dismissedUpdateVersion?: string;
+  trayMonochrome?: boolean;
 }
 
 const LANG_CACHE_KEY = "meronpan-language-cache";
@@ -54,6 +56,7 @@ export const appInfo$ = observable<AppInfo | null>(null);
 export const theme$ = observable<ThemeMode>("system");
 export const language$ = observable<SupportedI18nLanguage | null>(null);
 export const autoUpdateCheck$ = observable<boolean>(true);
+export const trayMonochrome$ = observable<boolean>(true);
 export const dismissedUpdateVersion$ = observable<string | null>(null);
 export const settingsOpen$ = observable<boolean>(false);
 
@@ -103,6 +106,15 @@ export async function setAutoUpdateCheck(enabled: boolean): Promise<void> {
   }
 }
 
+export async function setTrayMonochrome(enabled: boolean): Promise<void> {
+  trayMonochrome$.set(enabled);
+  try {
+    await invoke<UIPrefs>("prefs.set", { trayMonochrome: enabled });
+  } catch {
+    // Ignore persistence failure in UI.
+  }
+}
+
 export async function setDismissedUpdateVersion(
   version: string | null,
 ): Promise<void> {
@@ -123,6 +135,7 @@ export function resetAppMetaState(): void {
   applyTheme("system");
   language$.set(null);
   autoUpdateCheck$.set(true);
+  trayMonochrome$.set(true);
   dismissedUpdateVersion$.set(null);
   try {
     localStorage.removeItem(LANG_CACHE_KEY);

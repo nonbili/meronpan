@@ -66,6 +66,8 @@
   "settings.themeDark": "Tumšs",
   "settings.languageTitle": "Valoda",
   "settings.languageSystem": "Sistēmas noklusējums",
+  "settings.trayMonochrome": "Vienkrāsaina paziņojumu joslas ikona",
+  "settings.trayMonochromeHint": "Atbilst pārējām joslas ikonām, melnā vai baltā krāsā.",
   "settings.onDeviceTitle": "Valodas ierīcē",
   "settings.onDeviceTotalDisk": "Aizņemtais disks: {size}",
   "settings.onDeviceDiskBreakdown": "Izpildvide: {runtime} · Modeļi: {models}",

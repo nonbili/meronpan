@@ -28,6 +28,31 @@ var appIconPNG []byte
 //go:embed build/tray-color.png
 var trayIconPNG []byte
 
+// trayIconMonoPNG is a black glyph on transparent; macOS uses it as a template
+// image so the menu bar recolours it for light, dark and tinted bars.
+// Rendered from build/tray-mono.svg at 56px, centred on a 64px canvas.
+//
+//go:embed build/trayicon-mono.png
+var trayIconMonoPNG []byte
+
+// trayMonochromeSupported is true where the tray can show a monochrome icon that
+// follows the bar's colours. Wails only exposes that on macOS (template images);
+// on Linux and Windows a black glyph would vanish on a dark panel.
+const trayMonochromeSupported = runtime.GOOS == "darwin"
+
+type trayIconSetter interface {
+	SetIcon(icon []byte) *application.SystemTray
+	SetTemplateIcon(icon []byte) *application.SystemTray
+}
+
+func applyTrayIcon(tray trayIconSetter, monochrome bool) {
+	if trayMonochromeSupported && monochrome {
+		tray.SetTemplateIcon(trayIconMonoPNG)
+	} else {
+		tray.SetIcon(trayIconPNG)
+	}
+}
+
 const commandLineHelp = `Meronpan — local translator and MCP server
 
 Usage: meronpan [flags]
@@ -153,7 +178,7 @@ func main() {
 	})
 
 	tray := native.SystemTray.New()
-	tray.SetIcon(trayIconPNG)
+	applyTrayIcon(tray, app.prefs.TrayMonochrome == nil || *app.prefs.TrayMonochrome)
 	tray.SetTooltip("Meronpan")
 	tray.OnClick(func() {
 		app.ShowMainWindow()
@@ -168,6 +193,9 @@ func main() {
 		app.Quit()
 	})
 	tray.SetMenu(trayMenu)
+	app.bindTrayIconUpdater(func(monochrome bool) {
+		applyTrayIcon(tray, monochrome)
+	})
 	app.bindTrayUpdater(func(lang string) {
 		labels := trayLabelsForLanguage(lang)
 		showItem.SetLabel(labels.Show)

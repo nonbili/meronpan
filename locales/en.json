@@ -66,6 +66,8 @@
   "settings.themeDark": "Dark",
   "settings.languageTitle": "Language",
   "settings.languageSystem": "System default",
+  "settings.trayMonochrome": "Monochrome tray icon",
+  "settings.trayMonochromeHint": "Matches the other icons in the bar, in black or white.",
   "settings.onDeviceTitle": "On-device languages",
   "settings.onDeviceTotalDisk": "Disk used: {size}",
   "settings.onDeviceDiskBreakdown": "Runtime: {runtime} · Models: {models}",

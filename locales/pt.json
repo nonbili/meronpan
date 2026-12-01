@@ -66,6 +66,8 @@
   "settings.themeDark": "Escuro",
   "settings.languageTitle": "Idioma",
   "settings.languageSystem": "Predefinição do sistema",
+  "settings.trayMonochrome": "Ícone monocromático na área de notificação",
+  "settings.trayMonochromeHint": "Combina com os outros ícones da barra, a preto ou branco.",
   "settings.onDeviceTitle": "Idiomas no dispositivo",
   "settings.onDeviceTotalDisk": "Disco usado: {size}",
   "settings.onDeviceDiskBreakdown": "Motor: {runtime} · Modelos: {models}",

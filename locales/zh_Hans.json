@@ -66,6 +66,8 @@
   "settings.themeDark": "深色",
   "settings.languageTitle": "语言",
   "settings.languageSystem": "跟随系统",
+  "settings.trayMonochrome": "单色托盘图标",
+  "settings.trayMonochromeHint": "与栏中的其他图标保持一致，显示为黑色或白色。",
   "settings.onDeviceTitle": "本地语言",
   "settings.onDeviceTotalDisk": "已用空间：{size}",
   "settings.onDeviceDiskBreakdown": "运行时：{runtime} · 模型：{models}",

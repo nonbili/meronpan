@@ -7,7 +7,15 @@ import {
   useTranslation,
 } from "../../lib/i18n";
 import type { ThemeMode } from "../../lib/theme";
-import { language$, setLanguage, setTheme, theme$ } from "../../states/app";
+import {
+  appInfo$,
+  language$,
+  setLanguage,
+  setTheme,
+  setTrayMonochrome,
+  theme$,
+  trayMonochrome$,
+} from "../../states/app";
 
 const THEME_OPTIONS: readonly { mode: ThemeMode; labelKey: string }[] = [
   { mode: "system", labelKey: "settings.themeSystem" },
@@ -19,6 +27,9 @@ export function AppearanceSection() {
   const { t } = useTranslation();
   const theme = useValue(theme$);
   const selectedLanguage = useValue(language$);
+  const trayMonochromeSupported =
+    useValue(appInfo$)?.trayMonochromeSupported === true;
+  const trayMonochrome = useValue(trayMonochrome$);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
@@ -163,6 +174,37 @@ export function AppearanceSection() {
           )}
         </div>
       </div>
+
+      {trayMonochromeSupported && (
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <span className="text-xs font-semibold text-primary">
+              {t("settings.trayMonochrome")}
+            </span>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-secondary">
+              {t("settings.trayMonochromeHint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={trayMonochrome}
+            aria-label={t("settings.trayMonochrome")}
+            onClick={() => void setTrayMonochrome(!trayMonochrome)}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+              trayMonochrome ? "bg-accent" : "bg-border"
+            }`}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                trayMonochrome
+                  ? "translate-x-4.5 rtl:-translate-x-4.5"
+                  : "translate-x-1 rtl:-translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -66,6 +66,8 @@
   "settings.themeDark": "Tối",
   "settings.languageTitle": "Ngôn ngữ",
   "settings.languageSystem": "Mặc định hệ thống",
+  "settings.trayMonochrome": "Biểu tượng khay hệ thống đơn sắc",
+  "settings.trayMonochromeHint": "Khớp với các biểu tượng khác trên thanh, màu đen hoặc trắng.",
   "settings.onDeviceTitle": "Ngôn ngữ trên thiết bị",
   "settings.onDeviceTotalDisk": "Dung lượng đã dùng: {size}",
   "settings.onDeviceDiskBreakdown": "Runtime: {runtime} · Mô hình: {models}",

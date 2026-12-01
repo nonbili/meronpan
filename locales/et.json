@@ -66,6 +66,8 @@
   "settings.themeDark": "Tume",
   "settings.languageTitle": "Keel",
   "settings.languageSystem": "Süsteemi vaikekeel",
+  "settings.trayMonochrome": "Ühevärviline salve ikoon",
+  "settings.trayMonochromeHint": "Sobib riba teiste ikoonidega, mustas või valges.",
   "settings.onDeviceTitle": "Seadmesisesed keeled",
   "settings.onDeviceTotalDisk": "Kettakasutus: {size}",
   "settings.onDeviceDiskBreakdown": "Käituskeskkond: {runtime} · Mudelid: {models}",

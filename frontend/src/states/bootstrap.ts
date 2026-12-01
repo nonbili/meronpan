@@ -7,6 +7,7 @@ import {
   appInfo$,
   applyLanguagePreference,
   autoUpdateCheck$,
+  trayMonochrome$,
   dismissedUpdateVersion$,
   resetAppMetaState,
   settingsOpen$,
@@ -81,6 +82,7 @@ export async function initializeAppState(): Promise<void> {
   applyLanguagePreference(savedUILang, true);
 
   autoUpdateCheck$.set(prefs.autoUpdateCheck !== false);
+  trayMonochrome$.set(prefs.trayMonochrome !== false);
   dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
   void loadUpdateStatus();
 

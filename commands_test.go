@@ -350,3 +350,36 @@ func TestHTTPMCPRespectsDefaultEnginePref(t *testing.T) {
 		t.Fatalf("invoked backends = %v, want [codex]", gotInvoked)
 	}
 }
+
+func TestTrayMonochromePrefDefaultsOnAndUpdatesTray(t *testing.T) {
+	dir := t.TempDir()
+	if got := loadUIPrefs(dir).TrayMonochrome; got == nil || !*got {
+		t.Fatalf("default TrayMonochrome = %v, want true", got)
+	}
+
+	app := NewApp()
+	app.stateDir = dir
+	app.prefs = loadUIPrefs(dir)
+	var applied []bool
+	app.bindTrayIconUpdater(func(monochrome bool) { applied = append(applied, monochrome) })
+
+	for _, v := range []bool{false, false, true} {
+		if _, err := app.Invoke("prefs.set", map[string]any{"trayMonochrome": v}); err != nil {
+			t.Fatalf("prefs.set: %v", err)
+		}
+	}
+	if _, err := app.Invoke("prefs.set", map[string]any{"theme": "dark"}); err != nil {
+		t.Fatalf("prefs.set: %v", err)
+	}
+	// Repeating a value or changing another pref leaves the tray alone.
+	if fmt.Sprint(applied) != "[false true]" {
+		t.Fatalf("tray updates = %v, want [false true]", applied)
+	}
+
+	if _, err := app.Invoke("prefs.set", map[string]any{"trayMonochrome": false}); err != nil {
+		t.Fatalf("prefs.set: %v", err)
+	}
+	if got := loadUIPrefs(dir).TrayMonochrome; got == nil || *got {
+		t.Fatalf("reloaded TrayMonochrome = %v, want false", got)
+	}
+}

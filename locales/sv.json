@@ -66,6 +66,8 @@
   "settings.themeDark": "Mörkt",
   "settings.languageTitle": "Språk",
   "settings.languageSystem": "Systemstandard",
+  "settings.trayMonochrome": "Enfärgad ikon i systemfältet",
+  "settings.trayMonochromeHint": "Matchar de andra ikonerna i fältet, i svart eller vitt.",
   "settings.onDeviceTitle": "Språk på enheten",
   "settings.onDeviceTotalDisk": "Diskanvändning: {size}",
   "settings.onDeviceDiskBreakdown": "Körtid: {runtime} · Modeller: {models}",

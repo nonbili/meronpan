@@ -66,6 +66,8 @@
   "settings.themeDark": "Ciemny",
   "settings.languageTitle": "Język",
   "settings.languageSystem": "Domyślny systemu",
+  "settings.trayMonochrome": "Monochromatyczna ikona w zasobniku",
+  "settings.trayMonochromeHint": "Pasuje do pozostałych ikon na pasku, w kolorze czarnym lub białym.",
   "settings.onDeviceTitle": "Języki na urządzeniu",
   "settings.onDeviceTotalDisk": "Zajęte miejsce: {size}",
   "settings.onDeviceDiskBreakdown": "Środowisko: {runtime} · Modele: {models}",
