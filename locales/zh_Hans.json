@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "重启并安装",
   "updates.retry": "重试",
   "updates.upToDate": "Meronpan 已是最新版本",
-  "updates.windowsPermissionHint": "Windows 可能会请求运行安装程序的权限。"
+  "updates.windowsPermissionHint": "Windows 可能会请求运行安装程序的权限。",
+  "problem.language_not_installed_ios": "请在“设置 → App → 翻译 → 已下载的语言”中下载此语言。",
+  "settings.appleLanguagesHint": "Apple 翻译会按需下载语言，或在“设置 → App → 翻译 → 已下载的语言”中下载。"
 }

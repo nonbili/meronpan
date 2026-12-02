@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "إعادة التشغيل والتثبيت",
   "updates.retry": "حاول مرة أخرى",
   "updates.upToDate": "Meronpan محدَّث",
-  "updates.windowsPermissionHint": "قد يطلب Windows إذنًا لتشغيل المثبّت."
+  "updates.windowsPermissionHint": "قد يطلب Windows إذنًا لتشغيل المثبّت.",
+  "problem.language_not_installed_ios": "نزّل هذه اللغة من الإعدادات ← التطبيقات ← الترجمة ← اللغات المنزّلة.",
+  "settings.appleLanguagesHint": "تقوم ترجمة Apple بتنزيل اللغات عند الطلب أو من الإعدادات ← التطبيقات ← الترجمة ← اللغات المنزّلة."
 }

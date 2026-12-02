@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Yeniden başlat ve kur",
   "updates.retry": "Yeniden dene",
   "updates.upToDate": "Meronpan güncel",
-  "updates.windowsPermissionHint": "Windows, kurulum programını çalıştırmak için izin isteyebilir."
+  "updates.windowsPermissionHint": "Windows, kurulum programını çalıştırmak için izin isteyebilir.",
+  "problem.language_not_installed_ios": "Bu dili Ayarlar → Uygulamalar → Çeviri → İndirilen Diller bölümünden indirin.",
+  "settings.appleLanguagesHint": "Apple Çeviri dilleri isteğe bağlı olarak veya Ayarlar → Uygulamalar → Çeviri → İndirilen Diller bölümünden indirir."
 }

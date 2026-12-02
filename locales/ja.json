@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "再起動してインストール",
   "updates.retry": "再試行",
   "updates.upToDate": "Meronpan は最新です",
-  "updates.windowsPermissionHint": "Windows がインストーラーの実行許可を求める場合があります。"
+  "updates.windowsPermissionHint": "Windows がインストーラーの実行許可を求める場合があります。",
+  "problem.language_not_installed_ios": "設定 → アプリ → 翻訳 → ダウンロードされた言語 からこの言語をダウンロードしてください。",
+  "settings.appleLanguagesHint": "Apple翻訳は必要に応じて、または 設定 → アプリ → 翻訳 → ダウンロードされた言語 から言語をダウンロードします。"
 }

@@ -2,7 +2,7 @@ import { observable } from "@legendapp/state";
 import { invoke } from "../lib/bridge";
 import { displayEngineName, type ProblemCode } from "../lib/i18n";
 import { isSameBaseLanguage } from "../lib/languages";
-import type { PersistedTab, UIPrefs } from "./app";
+import { isMobile$, type PersistedTab, type UIPrefs } from "./app";
 import { type ArgosCheckResult, installArgosRuntime } from "./argos";
 import type { BergamotCheckResult, BergamotPairStatus } from "./bergamot";
 import {
@@ -14,10 +14,26 @@ import {
 } from "./engines";
 
 export interface DownloadPromptState {
-  backendId: "bergamot" | "argos";
+  backendId: "bergamot" | "argos" | "apple";
   runtimeMissing: boolean;
   missingPairs: BergamotPairStatus[];
   totalBytes: number;
+  appleSourceLanguage?: string;
+  appleTargetLanguage?: string;
+}
+
+interface AppleStatusResponse {
+  status?: "installed" | "supported" | "unsupported";
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  problem?: ProblemCode;
+}
+
+interface AppleDownloadResponse {
+  ok?: boolean;
+  cancelled?: boolean;
+  problem?: ProblemCode;
+  error?: string;
 }
 
 export interface TranslationResult {
@@ -752,6 +768,51 @@ export async function runTranslation(options?: {
       if (!isCurrentRun(tabId, gen)) return;
       // Fall through if check fails unexpectedly.
     }
+  } else if (
+    effective.id === "apple" &&
+    isMobile$.peek() &&
+    !options?.skipDownloadCheck
+  ) {
+    try {
+      const appleStatus = await invoke<AppleStatusResponse>("apple.status", {
+        text,
+        targetLanguage: target,
+        sourceLanguage: source,
+      });
+      if (!isCurrentRun(tabId, gen)) return;
+
+      if (appleStatus?.problem) {
+        updateTab(tabId, (cur) => ({
+          ...cur,
+          translationProblem: appleStatus.problem ?? null,
+        }));
+        return;
+      }
+      if (appleStatus?.status === "unsupported") {
+        updateTab(tabId, (cur) => ({
+          ...cur,
+          translationProblem: "unsupported_language",
+        }));
+        return;
+      }
+      if (appleStatus?.status === "supported") {
+        updateTab(tabId, (cur) => ({
+          ...cur,
+          downloadPrompt: {
+            backendId: "apple",
+            runtimeMissing: false,
+            missingPairs: [],
+            totalBytes: 0,
+            appleSourceLanguage: appleStatus.sourceLanguage || source,
+            appleTargetLanguage: appleStatus.targetLanguage || target,
+          },
+        }));
+        return;
+      }
+    } catch {
+      if (!isCurrentRun(tabId, gen)) return;
+      // Fall through to translate.text if status check fails unexpectedly.
+    }
   }
 
   if (!isCurrentRun(tabId, gen)) return;
@@ -846,11 +907,64 @@ export function confirmDownloadAndTranslate(): void {
   const tabId = activeTabId$.peek();
   const prompt = findTab(tabId)?.downloadPrompt;
   updateTab(tabId, (cur) => ({ ...cur, downloadPrompt: null }));
+  if (prompt?.backendId === "apple") {
+    void requestAppleDownloadAndTranslate(
+      tabId,
+      prompt.appleSourceLanguage ?? "",
+      prompt.appleTargetLanguage ?? "",
+    );
+    return;
+  }
   void runTranslation({
     tabId,
     backendOverride: prompt?.backendId ?? "bergamot",
     skipDownloadCheck: true,
   });
+}
+
+async function requestAppleDownloadAndTranslate(
+  tabId: string,
+  sourceLanguage: string,
+  targetLanguage: string,
+): Promise<void> {
+  const rt = getRuntime(tabId);
+  rt.runGeneration++;
+  const gen = rt.runGeneration;
+
+  updateTab(tabId, (cur) => ({
+    ...cur,
+    translating: true,
+    translateProgress: null,
+    translationProblem: null,
+  }));
+
+  try {
+    const res = await invoke<AppleDownloadResponse>("apple.download", {
+      sourceLanguage,
+      targetLanguage,
+    });
+    if (!isCurrentRun(tabId, gen)) return;
+    if (res?.ok) {
+      await runTranslation({
+        tabId,
+        backendOverride: "apple",
+        skipDownloadCheck: true,
+      });
+      return;
+    }
+    updateTab(tabId, (cur) => ({
+      ...cur,
+      translating: false,
+      translationProblem: res?.problem ?? "language_not_installed",
+    }));
+  } catch {
+    if (!isCurrentRun(tabId, gen)) return;
+    updateTab(tabId, (cur) => ({
+      ...cur,
+      translating: false,
+      translationProblem: "language_not_installed",
+    }));
+  }
 }
 
 export function dismissDownloadPrompt(): void {

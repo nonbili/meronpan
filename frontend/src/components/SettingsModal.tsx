@@ -3,6 +3,7 @@ import { useValue } from "@legendapp/state/react";
 import { X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
 import { changelogOpen$, isMobile$, settingsOpen$ } from "../states/app";
+import { backends$, hasMultipleAvailableBackends } from "../states/engines";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import { ArgosSection } from "./settings/ArgosSection";
 import { ConnectedAppsSection } from "./settings/ConnectedAppsSection";
@@ -14,6 +15,8 @@ export function SettingsModal() {
   const { t } = useTranslation();
   const open = useValue(settingsOpen$);
   const isMobile = useValue(isMobile$);
+  const backends = useValue(backends$);
+  const showEngineSection = !isMobile || hasMultipleAvailableBackends(backends);
 
   useEffect(() => {
     if (!open) return;
@@ -57,7 +60,7 @@ export function SettingsModal() {
         </div>
 
         <div className="flex-1 divide-y divide-border overflow-y-auto px-5">
-          {!isMobile && <EngineSection />}
+          {showEngineSection && <EngineSection />}
           <AppearanceSection />
           <OnDeviceLanguagesSection />
           {!isMobile && <ArgosSection />}

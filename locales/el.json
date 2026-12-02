@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Επανεκκίνηση και εγκατάσταση",
   "updates.retry": "Δοκιμάστε ξανά",
   "updates.upToDate": "Το Meronpan είναι ενημερωμένο",
-  "updates.windowsPermissionHint": "Τα Windows ενδέχεται να ζητήσουν άδεια για την εκτέλεση του προγράμματος εγκατάστασης."
+  "updates.windowsPermissionHint": "Τα Windows ενδέχεται να ζητήσουν άδεια για την εκτέλεση του προγράμματος εγκατάστασης.",
+  "problem.language_not_installed_ios": "Κατεβάστε αυτή τη γλώσσα στις Ρυθμίσεις → Εφαρμογές → Μετάφραση → Ληφθείσες γλώσσες.",
+  "settings.appleLanguagesHint": "Η Μετάφραση Apple κατεβάζει γλώσσες κατ’ απαίτηση ή από τις Ρυθμίσεις → Εφαρμογές → Μετάφραση → Ληφθείσες γλώσσες."
 }

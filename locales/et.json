@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Taaskäivita ja paigalda",
   "updates.retry": "Proovi uuesti",
   "updates.upToDate": "Meronpan on ajakohane",
-  "updates.windowsPermissionHint": "Windows võib küsida luba paigaldusprogrammi käivitamiseks."
+  "updates.windowsPermissionHint": "Windows võib küsida luba paigaldusprogrammi käivitamiseks.",
+  "problem.language_not_installed_ios": "Laadi see keel alla menüüst Seaded → Rakendused → Tõlgi → Allalaaditud keeled.",
+  "settings.appleLanguagesHint": "Apple Translation laadib keeled alla nõudmisel või menüüst Seaded → Rakendused → Tõlgi → Allalaaditud keeled."
 }

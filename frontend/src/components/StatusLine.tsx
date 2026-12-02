@@ -7,7 +7,7 @@ import {
   useTranslation,
 } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
-import { settingsOpen$ } from "../states/app";
+import { isMobile$, settingsOpen$ } from "../states/app";
 import { argosInstallProgress$, cancelArgosInstall } from "../states/argos";
 import { openSettings } from "../states/bootstrap";
 import { backends$, firstAvailableAgentBackend } from "../states/engines";
@@ -35,6 +35,7 @@ export function StatusLine() {
   const problem = activeTab.translationProblem;
   const status = useValue(mcpStatus$);
   const settingsOpen = useValue(settingsOpen$);
+  const isMobile = useValue(isMobile$);
   const argosInstallProgress = useValue(argosInstallProgress$);
   const argosOffer = activeTab.argosOffer;
   const argosSetupPrompt = activeTab.argosSetupPrompt;
@@ -73,15 +74,23 @@ export function StatusLine() {
   const downloadPromptLabel = downloadPrompt
     ? downloadPrompt.runtimeMissing
       ? t("translator.downloadRuntimeLine")
-      : t("translator.downloadPairLine", {
-          language:
-            downloadPrompt.missingPairs.length === 1
-              ? displayLanguageName(
-                  downloadPrompt.missingPairs[0].targetLanguage,
-                  locale,
-                ) || targetName
-              : targetName,
-        })
+      : downloadPrompt.backendId === "apple"
+        ? t("translator.downloadPairLine", {
+            language:
+              displayLanguageName(
+                downloadPrompt.appleTargetLanguage || targetTag,
+                locale,
+              ) || targetName,
+          })
+        : t("translator.downloadPairLine", {
+            language:
+              downloadPrompt.missingPairs.length === 1
+                ? displayLanguageName(
+                    downloadPrompt.missingPairs[0].targetLanguage,
+                    locale,
+                  ) || targetName
+                : targetName,
+          })
     : "";
 
   return (
@@ -150,9 +159,11 @@ export function StatusLine() {
               onClick={confirmDownloadAndTranslate}
               className="font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
-              {t("translator.downloadAction", {
-                size: formatBytes(downloadPrompt.totalBytes),
-              })}
+              {downloadPrompt.backendId === "apple"
+                ? t("settings.onDeviceDownload")
+                : t("translator.downloadAction", {
+                    size: formatBytes(downloadPrompt.totalBytes),
+                  })}
             </button>
           </div>
           <button
@@ -215,7 +226,11 @@ export function StatusLine() {
           role="alert"
           className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-1.5 text-xs text-secondary"
         >
-          <span>{problemMessage(problem, t)}</span>
+          <span>
+            {problem === "language_not_installed" && isMobile
+              ? t("problem.language_not_installed_ios")
+              : problemMessage(problem, t)}
+          </span>
           {problem === "unknown_language" && (
             <>
               <span>·</span>

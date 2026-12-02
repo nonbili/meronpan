@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Uruchom ponownie i zainstaluj",
   "updates.retry": "Spróbuj ponownie",
   "updates.upToDate": "Meronpan jest aktualny",
-  "updates.windowsPermissionHint": "System Windows może poprosić o zgodę na uruchomienie instalatora."
+  "updates.windowsPermissionHint": "System Windows może poprosić o zgodę na uruchomienie instalatora.",
+  "problem.language_not_installed_ios": "Pobierz ten język w Ustawieniach → Aplikacje → Tłumacz → Pobrane języki.",
+  "settings.appleLanguagesHint": "Apple Translation pobiera języki na żądanie lub w Ustawieniach → Aplikacje → Tłumacz → Pobrane języki."
 }

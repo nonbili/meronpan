@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Mulai ulang & instal",
   "updates.retry": "Coba lagi",
   "updates.upToDate": "Meronpan sudah yang terbaru",
-  "updates.windowsPermissionHint": "Windows mungkin meminta izin untuk menjalankan alat penginstal."
+  "updates.windowsPermissionHint": "Windows mungkin meminta izin untuk menjalankan alat penginstal.",
+  "problem.language_not_installed_ios": "Unduh bahasa ini di Pengaturan → App → Terjemahkan → Bahasa yang Diunduh.",
+  "settings.appleLanguagesHint": "Apple Translation mengunduh bahasa sesuai permintaan atau di Pengaturan → App → Terjemahkan → Bahasa yang Diunduh."
 }

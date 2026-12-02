@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Restart & install",
   "updates.retry": "Try again",
   "updates.upToDate": "Meronpan is up to date",
-  "updates.windowsPermissionHint": "Windows may ask for permission to run the installer."
+  "updates.windowsPermissionHint": "Windows may ask for permission to run the installer.",
+  "problem.language_not_installed_ios": "Download this language in Settings → Apps → Translate → Downloaded Languages.",
+  "settings.appleLanguagesHint": "Apple Translation downloads languages on demand or in Settings → Apps → Translate → Downloaded Languages."
 }

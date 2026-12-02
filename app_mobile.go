@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nonbili/meronpan/appletranslate"
 	"github.com/nonbili/meronpan/bergamot"
 	"github.com/nonbili/meronpan/protocol"
 	"github.com/nonbili/meronpan/server"
@@ -63,13 +64,33 @@ func appStateDir() string {
 	return filepath.Join(os.TempDir(), "meronpan")
 }
 
-// mobileDriver exposes only the on-device Bergamot engine as a server.Driver.
+type mobileAppleEngine interface {
+	bergamot.OnDeviceEngine
+	PairStatus(ctx context.Context, source, target, text string) (appletranslate.StatusResult, error)
+	RequestDownload(ctx context.Context, source, target string) error
+}
+
+// mobileDriver exposes the on-device Bergamot engine and, on iOS 26+, the
+// opt-in Apple Translation engine as a server.Driver.
+//
+// Rules match bergamot.CompositeDriver: Apple is advertised only when
+// available, never chosen automatically, and never falls back to or from
+// another engine.
 type mobileDriver struct {
-	bergamot *bergamot.Engine
+	bergamot       *bergamot.Engine
+	apple          bergamot.OnDeviceEngine
+	defaultBackend func() string
+}
+
+func (d *mobileDriver) userDefault() string {
+	if d.defaultBackend == nil {
+		return ""
+	}
+	return strings.TrimSpace(d.defaultBackend())
 }
 
 func (d *mobileDriver) Backends(_ context.Context) []protocol.BackendInfo {
-	return []protocol.BackendInfo{
+	out := []protocol.BackendInfo{
 		{
 			ID:        bergamot.BackendID,
 			Name:      bergamot.BackendName,
@@ -77,12 +98,44 @@ func (d *mobileDriver) Backends(_ context.Context) []protocol.BackendInfo {
 			OnDevice:  true,
 		},
 	}
+	if d.apple != nil && d.apple.Available() {
+		out = append(out, protocol.BackendInfo{
+			ID:        appletranslate.BackendID,
+			Name:      appletranslate.BackendName,
+			Available: true,
+			OnDevice:  true,
+		})
+	}
+	return out
 }
 
 func (d *mobileDriver) ActiveBackend(_ context.Context, requested string) *protocol.BackendRef {
 	req := strings.TrimSpace(requested)
-	if req != "" && req != bergamot.BackendID {
+	if req == bergamot.BackendID {
+		if d.bergamot != nil && d.bergamot.Available() {
+			return &protocol.BackendRef{
+				ID:       bergamot.BackendID,
+				Name:     bergamot.BackendName,
+				OnDevice: true,
+			}
+		}
 		return nil
+	}
+	if req == appletranslate.BackendID {
+		if d.apple != nil && d.apple.Available() {
+			return &protocol.BackendRef{
+				ID:       appletranslate.BackendID,
+				Name:     appletranslate.BackendName,
+				OnDevice: true,
+			}
+		}
+		return nil
+	}
+	if req != "" {
+		return nil
+	}
+	if pref := d.userDefault(); pref != "" {
+		return d.ActiveBackend(context.Background(), pref)
 	}
 	if d.bergamot != nil && d.bergamot.Available() {
 		return &protocol.BackendRef{
@@ -95,17 +148,29 @@ func (d *mobileDriver) ActiveBackend(_ context.Context, requested string) *proto
 }
 
 func (d *mobileDriver) Translate(ctx context.Context, req server.TranslateRequest, onProgress server.ProgressFunc) (server.TranslateResult, error) {
-	if d.ActiveBackend(ctx, req.Backend) == nil {
+	ref := d.ActiveBackend(ctx, req.Backend)
+	if ref == nil {
 		return server.TranslateResult{}, &server.ProblemError{Problem: protocol.ProblemAgentNotFound}
+	}
+	if ref.ID == appletranslate.BackendID {
+		return d.apple.Translate(ctx, req, onProgress)
 	}
 	return d.bergamot.Translate(ctx, req, onProgress)
 }
 
 func (d *mobileDriver) Close() error {
+	var firstErr error
 	if d.bergamot != nil {
-		return d.bergamot.Close()
+		if err := d.bergamot.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
-	return nil
+	if d.apple != nil {
+		if err := d.apple.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
 // App owns the Meronpan mobile lifecycle, on-device Bergamot engine,
@@ -122,6 +187,7 @@ type App struct {
 
 	driver   server.Driver
 	bergamot *bergamot.Engine
+	apple    mobileAppleEngine
 
 	localMu         sync.Mutex
 	localServerSess *mcp.ServerSession
@@ -204,6 +270,12 @@ func (a *App) baseContext() context.Context {
 	return context.Background()
 }
 
+func (a *App) defaultEngine() string {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.prefs.DefaultEngine
+}
+
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	a.mu.Lock()
@@ -222,8 +294,15 @@ func (a *App) Startup(ctx context.Context) {
 	} else {
 		a.bergamot.SetEmit(a.emit)
 	}
+	if a.apple == nil {
+		a.apple = newMobileAppleEngine(a.bergamot.DetectLanguage)
+	}
 	if a.driver == nil {
-		a.driver = &mobileDriver{bergamot: a.bergamot}
+		a.driver = &mobileDriver{
+			bergamot:       a.bergamot,
+			apple:          a.apple,
+			defaultBackend: a.defaultEngine,
+		}
 	}
 	a.mu.Unlock()
 }
@@ -369,6 +448,8 @@ func (a *App) Invoke(command string, payload map[string]any) (any, error) {
 		return a.handleTranslateCommand(command, payload)
 	case strings.HasPrefix(command, "bergamot."):
 		return a.handleBergamotCommand(command, payload)
+	case strings.HasPrefix(command, "apple."):
+		return a.handleAppleCommand(command, payload)
 	case command == "mcp.status":
 		return map[string]any{"running": false, "port": 0, "url": "", "clients": []any{}}, nil
 	case command == "pairing.pending":
@@ -379,6 +460,43 @@ func (a *App) Invoke(command string, payload map[string]any) (any, error) {
 		return map[string]any{"state": "disabled", "currentVersion": appVersion()}, nil
 	case strings.HasPrefix(command, "update.") || strings.HasPrefix(command, "mcp.") || strings.HasPrefix(command, "pairing.") || strings.HasPrefix(command, "argos."):
 		return nil, fmt.Errorf("command %q is not supported on mobile", command)
+	}
+	return nil, fmt.Errorf("unknown command %q", command)
+}
+
+func (a *App) handleAppleCommand(command string, payload map[string]any) (any, error) {
+	a.mu.RLock()
+	apple := a.apple
+	a.mu.RUnlock()
+
+	switch command {
+	case "apple.status":
+		if apple == nil || !apple.Available() {
+			return appletranslate.StatusResult{Status: appletranslate.PairStatusUnsupported}, nil
+		}
+		src, _ := payload["sourceLanguage"].(string)
+		tgt, _ := payload["targetLanguage"].(string)
+		text, _ := payload["text"].(string)
+		return apple.PairStatus(a.baseContext(), src, tgt, text)
+
+	case "apple.download":
+		if apple == nil || !apple.Available() {
+			return map[string]any{"ok": false, "problem": protocol.ProblemAgentNotFound}, nil
+		}
+		src, _ := payload["sourceLanguage"].(string)
+		tgt, _ := payload["targetLanguage"].(string)
+		err := apple.RequestDownload(a.baseContext(), src, tgt)
+		if err == nil {
+			return map[string]any{"ok": true}, nil
+		}
+		if errors.Is(err, context.Canceled) {
+			return map[string]any{"ok": false, "cancelled": true}, nil
+		}
+		var pe *server.ProblemError
+		if errors.As(err, &pe) {
+			return map[string]any{"ok": false, "problem": pe.Problem, "error": err.Error()}, nil
+		}
+		return map[string]any{"ok": false, "problem": protocol.ProblemDownloadFailed, "error": err.Error()}, nil
 	}
 	return nil, fmt.Errorf("unknown command %q", command)
 }

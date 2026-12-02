@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Restartēt un instalēt",
   "updates.retry": "Mēģināt vēlreiz",
   "updates.upToDate": "Meronpan ir aktuāls",
-  "updates.windowsPermissionHint": "Windows var pieprasīt atļauju palaist instalētāju."
+  "updates.windowsPermissionHint": "Windows var pieprasīt atļauju palaist instalētāju.",
+  "problem.language_not_installed_ios": "Lejupielādējiet šo valodu sadaļā Iestatījumi → Lietotnes → Tulkot → Lejupielādētās valodas.",
+  "settings.appleLanguagesHint": "Apple Translation lejupielādē valodas pēc pieprasījuma vai sadaļā Iestatījumi → Lietotnes → Tulkot → Lejupielādētās valodas."
 }

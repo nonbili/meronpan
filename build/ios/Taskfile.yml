@@ -96,32 +96,48 @@ tasks:
       - rm -rf "{{.BIN_DIR}}/Payload"
       - echo "Created {{.BIN_DIR}}/{{.APP_NAME}}.ipa"
 
-  # Link the Go c-archive with main.m into the final executable.
-  # Used by both the dev `run` flow and `package`.
+  # Link the Go c-archive with main.m and the Swift Apple Translation bridge
+  # into the final executable. Used by both the dev `run` flow and `package`.
   compile:ios:link:
     internal: true
-    summary: Link the iOS executable from the Go archive and main.m
+    summary: Link the iOS executable from the Go archive, main.m, and Swift bridge
     vars:
       SDK_PATH:
         sh: xcrun --sdk {{.IOS_SDK}} --show-sdk-path
+      SWIFT_LIB_DIR:
+        sh: echo "$(dirname "$(xcrun -f swiftc)")/../lib/swift/{{.IOS_SDK}}"
     cmds:
       - |
         MAIN_M=build/ios/main.m
         if [ ! -f "$MAIN_M" ]; then
           MAIN_M=build/ios/xcode/main/main.m
         fi
+        SWIFT_OBJ="{{.BIN_DIR}}/AppleTranslateBridge.o"
+        xcrun -sdk {{.IOS_SDK}} swiftc \
+          -parse-as-library \
+          -c \
+          -target {{.IOS_TARGET}} \
+          -sdk {{.SDK_PATH}} \
+          -O \
+          -o "$SWIFT_OBJ" \
+          build/ios/AppleTranslateBridge.swift
         xcrun -sdk {{.IOS_SDK}} clang \
           -target {{.IOS_TARGET}} \
           -isysroot {{.SDK_PATH}} \
+          -L"{{.SWIFT_LIB_DIR}}" \
+          -L"{{.SDK_PATH}}/usr/lib/swift" \
+          -Xlinker -rpath -Xlinker /usr/lib/swift \
           -framework Foundation -framework UIKit -framework WebKit \
           -framework Security -framework CoreFoundation \
           -framework UniformTypeIdentifiers \
           -framework LocalAuthentication -framework UserNotifications \
           -framework AVFoundation \
           -framework CoreLocation -framework CoreMotion -framework SystemConfiguration \
+          -framework SwiftUI -framework NaturalLanguage \
+          -weak_framework Translation \
           -lresolv \
           -o "{{.BIN_DIR}}/{{.APP_NAME | lower}}" \
-          "$MAIN_M" -Wl,-force_load,"{{.BIN_DIR}}/{{.APP_NAME}}.a"
+          "$MAIN_M" "$SWIFT_OBJ" -Wl,-force_load,"{{.BIN_DIR}}/{{.APP_NAME}}.a"
 
   create:app:bundle:
     summary: Creates an iOS `.app` bundle

@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import { useValue } from "@legendapp/state/react";
-import { Loader2, Lock, Settings } from "lucide-react";
+import { Check, ChevronDown, Loader2, Lock, Settings } from "lucide-react";
 import { displayEngineName, useTranslation } from "../lib/i18n";
 import { isMobile$ } from "../states/app";
 import {
   backends$,
+  hasMultipleAvailableBackends,
   resolveEffectiveBackend,
   selectedEngine$,
 } from "../states/engines";
@@ -27,6 +29,8 @@ export function BottomBar() {
   const translateProgress = activeTab.translateProgress;
 
   const effectiveBackend = resolveEffectiveBackend(backends, selectedEngine);
+  const showMobileEnginePicker =
+    isMobile && hasMultipleAvailableBackends(backends);
   const isOnDevice = Boolean(effectiveBackend?.onDevice);
   const progressPct =
     translateProgress && translateProgress.total > 0
@@ -47,10 +51,17 @@ export function BottomBar() {
     <footer className="box-content flex h-11 shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-3 pb-[env(safe-area-inset-bottom)]">
       <div className="flex min-w-0 items-center gap-2">
         {isMobile ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
-            <Lock size={12} />
-            <span>{t("translator.staysOnDevice")}</span>
-          </span>
+          showMobileEnginePicker ? (
+            <MobileEnginePicker
+              effectiveId={effectiveBackend?.id ?? "bergamot"}
+              onSelect={(id) => void setSelectedEngine(id)}
+            />
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
+              <Lock size={12} />
+              <span>{t("translator.staysOnDevice")}</span>
+            </span>
+          )
         ) : (
           <>
             <EngineMenu
@@ -121,5 +132,95 @@ export function BottomBar() {
         </button>
       </div>
     </footer>
+  );
+}
+
+const MOBILE_ENGINES = [
+  { id: "", label: "Firefox Translations" },
+  { id: "apple", label: "Apple Translation" },
+] as const;
+
+function MobileEnginePicker({
+  effectiveId,
+  onSelect,
+}: {
+  effectiveId: string;
+  onSelect: (engineId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const activeId = effectiveId === "apple" ? "apple" : "";
+  const activeLabel =
+    activeId === "apple" ? "Apple Translation" : "Firefox Translations";
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative min-w-0">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={t("translator.selectEngine")}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+      >
+        <Lock size={12} className="shrink-0 opacity-75" />
+        <span className="truncate">{activeLabel}</span>
+        <ChevronDown size={12} className="shrink-0 opacity-70" />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label={t("translator.selectEngine")}
+          className="absolute bottom-full start-0 z-40 mb-1.5 w-52 rounded-xl border border-border bg-surface p-1 shadow-lg"
+        >
+          {MOBILE_ENGINES.map((opt) => {
+            const selected = activeId === opt.id;
+            return (
+              <button
+                key={opt.id || "bergamot"}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  onSelect(opt.id);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium transition-colors cursor-pointer ${
+                  selected
+                    ? "bg-active text-primary"
+                    : "text-primary hover:bg-hover"
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {selected && <Check size={14} className="shrink-0 text-accent" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

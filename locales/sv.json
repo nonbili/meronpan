@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Starta om och installera",
   "updates.retry": "Försök igen",
   "updates.upToDate": "Meronpan är uppdaterad",
-  "updates.windowsPermissionHint": "Windows kan be om behörighet att köra installationsprogrammet."
+  "updates.windowsPermissionHint": "Windows kan be om behörighet att köra installationsprogrammet.",
+  "problem.language_not_installed_ios": "Hämta det här språket i Inställningar → Appar → Översätt → Hämtade språk.",
+  "settings.appleLanguagesHint": "Apple Översätt hämtar språk vid behov eller i Inställningar → Appar → Översätt → Hämtade språk."
 }

@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Khởi động lại và cài đặt",
   "updates.retry": "Thử lại",
   "updates.upToDate": "Meronpan đã ở phiên bản mới nhất",
-  "updates.windowsPermissionHint": "Windows có thể yêu cầu quyền để chạy trình cài đặt."
+  "updates.windowsPermissionHint": "Windows có thể yêu cầu quyền để chạy trình cài đặt.",
+  "problem.language_not_installed_ios": "Tải xuống ngôn ngữ này trong Cài đặt → Ứng dụng → Dịch thuật → Ngôn ngữ đã tải về.",
+  "settings.appleLanguagesHint": "Apple Dịch thuật tải ngôn ngữ theo yêu cầu hoặc trong Cài đặt → Ứng dụng → Dịch thuật → Ngôn ngữ đã tải về."
 }

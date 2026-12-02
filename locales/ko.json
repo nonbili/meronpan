@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "다시 시작하고 설치",
   "updates.retry": "다시 시도",
   "updates.upToDate": "Meronpan이 최신 상태입니다",
-  "updates.windowsPermissionHint": "Windows에서 설치 관리자 실행 권한을 요청할 수 있습니다."
+  "updates.windowsPermissionHint": "Windows에서 설치 관리자 실행 권한을 요청할 수 있습니다.",
+  "problem.language_not_installed_ios": "설정 → 앱 → 번역 → 다운로드된 언어에서 이 언어를 다운로드하세요.",
+  "settings.appleLanguagesHint": "Apple 번역은 필요할 때 또는 설정 → 앱 → 번역 → 다운로드된 언어에서 언어를 다운로드합니다."
 }

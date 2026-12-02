@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Neu starten & installieren",
   "updates.retry": "Erneut versuchen",
   "updates.upToDate": "Meronpan ist aktuell",
-  "updates.windowsPermissionHint": "Windows fragt möglicherweise nach einer Berechtigung für das Installationsprogramm."
+  "updates.windowsPermissionHint": "Windows fragt möglicherweise nach einer Berechtigung für das Installationsprogramm.",
+  "problem.language_not_installed_ios": "Lade diese Sprache unter Einstellungen → Apps → Übersetzen → Geladene Sprachen.",
+  "settings.appleLanguagesHint": "Apple Übersetzen lädt Sprachen bei Bedarf oder unter Einstellungen → Apps → Übersetzen → Geladene Sprachen."
 }

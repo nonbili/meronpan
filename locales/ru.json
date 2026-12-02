@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Перезапустить и установить",
   "updates.retry": "Повторить",
   "updates.upToDate": "Установлена последняя версия Meronpan",
-  "updates.windowsPermissionHint": "Windows может запросить разрешение на запуск установщика."
+  "updates.windowsPermissionHint": "Windows может запросить разрешение на запуск установщика.",
+  "problem.language_not_installed_ios": "Загрузите этот язык в разделе Настройки → Приложения → Перевод → Загруженные языки.",
+  "settings.appleLanguagesHint": "Apple Перевод загружает языки по запросу или в разделе Настройки → Приложения → Перевод → Загруженные языки."
 }

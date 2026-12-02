@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Reiniciar e instalar",
   "updates.retry": "Tentar novamente",
   "updates.upToDate": "O Meronpan está atualizado",
-  "updates.windowsPermissionHint": "O Windows pode pedir permissão para executar o instalador."
+  "updates.windowsPermissionHint": "O Windows pode pedir permissão para executar o instalador.",
+  "problem.language_not_installed_ios": "Transfira este idioma em Definições → Aplicações → Traduzir → Idiomas transferidos.",
+  "settings.appleLanguagesHint": "A Tradução da Apple transfere idiomas a pedido ou em Definições → Aplicações → Traduzir → Idiomas transferidos."
 }

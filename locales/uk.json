@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Перезапустити та встановити",
   "updates.retry": "Спробувати знову",
   "updates.upToDate": "У вас встановлено найновішу версію Meronpan",
-  "updates.windowsPermissionHint": "Для встановлення оновлення можуть знадобитися права адміністратора"
+  "updates.windowsPermissionHint": "Для встановлення оновлення можуть знадобитися права адміністратора",
+  "problem.language_not_installed_ios": "Завантажте цю мову в Параметрах → Програми → Переклад → Завантажені мови.",
+  "settings.appleLanguagesHint": "Apple Переклад завантажує мови за запитом або в Параметрах → Програми → Переклад → Завантажені мови."
 }

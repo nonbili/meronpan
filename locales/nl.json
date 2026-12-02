@@ -139,5 +139,7 @@
   "updates.restartAndInstall": "Opnieuw opstarten en installeren",
   "updates.retry": "Opnieuw proberen",
   "updates.upToDate": "Meronpan is up-to-date",
-  "updates.windowsPermissionHint": "Windows kan toestemming vragen om het installatieprogramma uit te voeren."
+  "updates.windowsPermissionHint": "Windows kan toestemming vragen om het installatieprogramma uit te voeren.",
+  "problem.language_not_installed_ios": "Download deze taal via Instellingen → Apps → Vertaal → Gedownloade talen.",
+  "settings.appleLanguagesHint": "Apple Vertalen downloadt talen op aanvraag of via Instellingen → Apps → Vertaal → Gedownloade talen."
 }

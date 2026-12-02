@@ -28,6 +28,12 @@ export function resolveEffectiveBackend(
   return backends.find((b) => b.available && b.id !== "apple") ?? null;
 }
 
+export function hasMultipleAvailableBackends(
+  backends: readonly BackendInfo[],
+): boolean {
+  return backends.filter((b) => b.available).length > 1;
+}
+
 export function firstAvailableAgentBackend(
   backends: readonly BackendInfo[],
 ): BackendInfo | null {
