@@ -1,8 +1,7 @@
 import { useValue } from "@legendapp/state/react";
-import { ArrowLeftRight, ChevronDown, Settings } from "lucide-react";
+import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
-import { openSettings } from "../states/bootstrap";
 import {
   activeTab$,
   effectiveSourceForSwap,
@@ -55,7 +54,7 @@ export function LanguageBar() {
         <ArrowLeftRight size={14} />
       </button>
 
-      <div className="flex min-w-0 items-center justify-between gap-2 ps-2">
+      <div className="flex min-w-0 items-center ps-2">
         <button
           type="button"
           aria-label={t("translator.selectLanguage")}
@@ -64,16 +63,6 @@ export function LanguageBar() {
         >
           <span className="truncate">{targetName}</span>
           <ChevronDown size={13} className="shrink-0 text-secondary" />
-        </button>
-
-        <button
-          type="button"
-          aria-label={t("app.openSettings")}
-          title={t("app.openSettings")}
-          onClick={openSettings}
-          className="rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
-        >
-          <Settings size={15} />
         </button>
       </div>
     </header>

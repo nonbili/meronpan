@@ -1,5 +1,5 @@
 import { useValue } from "@legendapp/state/react";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, Settings } from "lucide-react";
 import { displayEngineName, useTranslation } from "../lib/i18n";
 import {
   backends$,
@@ -12,6 +12,7 @@ import {
   runTranslation,
   setSelectedEngine,
 } from "../states/translation";
+import { openSettings } from "../states/bootstrap";
 import { EngineMenu } from "./EngineMenu";
 
 export function BottomBar() {
@@ -98,6 +99,15 @@ export function BottomBar() {
             <span>{t("translator.cancel")}</span>
           </button>
         ) : null}
+        <button
+          type="button"
+          aria-label={t("app.openSettings")}
+          title={t("app.openSettings")}
+          onClick={openSettings}
+          className="rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        >
+          <Settings size={15} />
+        </button>
       </div>
     </footer>
   );
