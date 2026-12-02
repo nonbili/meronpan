@@ -1,0 +1,2 @@
+- Fix updates of the Linux tarball and Windows portable builds leaving the on-device translator out
+- Suggest reinstalling when the on-device translator is unavailable
