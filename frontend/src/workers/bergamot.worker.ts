@@ -43,14 +43,26 @@ interface JobReply {
   error?: string;
 }
 
+interface ConfigureRequest {
+  type: "configure";
+  maxCachedModels?: number;
+  modelIdleMs?: number;
+}
+
+interface EvictRequest {
+  type: "evict";
+}
+
+type WorkerMessage = JobRequest | ConfigureRequest | EvictRequest;
+
 const ALIGNMENTS = {
   model: 256,
   lex: 64,
   vocab: 64,
 } as const;
 
-const MAX_CACHED_MODELS = 2;
-const MODEL_IDLE_MS = 5 * 60 * 1000;
+let maxCachedModels = 2;
+let modelIdleMs = 5 * 60 * 1000;
 const LID_MIN_CONFIDENCE = 0.35;
 
 let bergamotPromise: Promise<any> | null = null;
@@ -158,6 +170,21 @@ function allocateAligned(
   return mem;
 }
 
+function evictAllModels() {
+  if (idleTimer !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  for (const entry of modelCache.values()) {
+    try {
+      entry.model.delete();
+    } catch {
+      // Ignore cleanup error.
+    }
+  }
+  modelCache.clear();
+}
+
 function scheduleIdleUnload() {
   if (idleTimer !== null) {
     clearTimeout(idleTimer);
@@ -166,7 +193,7 @@ function scheduleIdleUnload() {
     idleTimer = null;
     const now = Date.now();
     for (const [key, entry] of modelCache.entries()) {
-      if (now - entry.lastUsed >= MODEL_IDLE_MS) {
+      if (now - entry.lastUsed >= modelIdleMs) {
         try {
           entry.model.delete();
         } catch {
@@ -177,12 +204,15 @@ function scheduleIdleUnload() {
     }
     if (modelCache.size > 0) {
       scheduleIdleUnload();
+    } else {
+      self.postMessage({ type: "idle-empty" });
     }
-  }, MODEL_IDLE_MS);
+  }, modelIdleMs);
 }
 
-function evictLRUIfNeeded(protectedKeys: Set<string>) {
-  while (modelCache.size >= MAX_CACHED_MODELS) {
+function evictLRUIfNeeded(protectedKeys: Set<string>, targetLimit = maxCachedModels - 1) {
+  const limit = Math.max(0, targetLimit);
+  while (modelCache.size > limit) {
     let oldestKey: string | null = null;
     let oldestTime = Infinity;
     for (const [key, entry] of modelCache.entries()) {
@@ -394,12 +424,36 @@ async function handleTranslate(req: JobRequest): Promise<JobReply> {
     } catch {
       // Ignore cleanup error.
     }
+    if (modelCache.size > maxCachedModels) {
+      evictLRUIfNeeded(new Set(), maxCachedModels);
+    }
   }
 }
 
-self.onmessage = async (event: MessageEvent<JobRequest>) => {
-  const req = event.data;
-  if (!req || !req.jobId) return;
+self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
+  const msg = event.data;
+  if (!msg) return;
+  if (msg.type === "configure") {
+    if (typeof msg.maxCachedModels === "number" && msg.maxCachedModels >= 1) {
+      maxCachedModels = Math.floor(msg.maxCachedModels);
+    }
+    if (typeof msg.modelIdleMs === "number" && msg.modelIdleMs > 0) {
+      modelIdleMs = Math.floor(msg.modelIdleMs);
+    }
+    if (modelCache.size > maxCachedModels) {
+      evictLRUIfNeeded(new Set(), maxCachedModels);
+    }
+    if (modelCache.size > 0) {
+      scheduleIdleUnload();
+    }
+    return;
+  }
+  if (msg.type === "evict") {
+    evictAllModels();
+    return;
+  }
+  const req = msg;
+  if (!req.jobId) return;
   try {
     const reply =
       req.type === "detect"

@@ -7,16 +7,35 @@ import (
 	"embed"
 	"log"
 	"net/http"
+	"os"
+	"runtime"
+	"runtime/debug"
 	"strings"
+	"sync"
 
 	"github.com/nonbili/meronpan/bergamot"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
+var mobileMainOnce sync.Once
+
 func main() {
+	// Android calls nativeInit -> go main() each time MainActivity is created.
+	// If the Activity was destroyed and recreated inside the same process,
+	// keep the already-running Wails app alive instead of starting a second
+	// instance (which fails and terminates the process).
+	mobileMainOnce.Do(runMobileApp)
+}
+
+func runMobileApp() {
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
+	}
+
 	app := NewApp()
 
 	native := application.New(application.Options{
@@ -51,6 +70,14 @@ func main() {
 	})
 	app.bindOpenExternal(func(rawURL string) {
 		application.Mobile.OpenURL(rawURL)
+	})
+
+	native.Event.OnApplicationEvent(events.Common.LowMemory, func(_ *application.ApplicationEvent) {
+		native.Event.Emit("bergamot.lowMemory", map[string]any{})
+		go func() {
+			runtime.GC()
+			debug.FreeOSMemory()
+		}()
 	})
 
 	if err := native.Run(); err != nil {

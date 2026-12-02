@@ -1274,13 +1274,15 @@ public class WailsBridge {
         mainHandler.post(() -> {
             try {
                 String title = "Wails", text = "Running in the background";
+                int progress = -1;
                 try {
                     JSONObject o = new JSONObject(json);
                     title = o.optString("title", title);
                     text = o.optString("text", text);
+                    progress = o.optInt("progress", -1);
                 } catch (Exception ignored) {
                 }
-                if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(
+                if (progress < 0 && Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(
                         "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                     activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1003);
                 }
@@ -1288,8 +1290,13 @@ public class WailsBridge {
                 i.setAction(WailsForegroundService.ACTION_START);
                 i.putExtra("title", title);
                 i.putExtra("text", text);
+                if (progress >= 0) {
+                    i.putExtra("progress", progress);
+                }
                 ContextCompat.startForegroundService(activity, i);
-                emitEvent("android:foregroundService", "{\"running\":true}");
+                if (progress < 0) {
+                    emitEvent("android:foregroundService", "{\"running\":true}");
+                }
             } catch (Exception e) {
                 Log.e(TAG, "startForegroundService failed", e);
                 emitEvent("android:foregroundService", "{\"running\":false,\"error\":\"failed to start\"}");

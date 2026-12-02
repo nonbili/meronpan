@@ -53,8 +53,10 @@ export function handleBergamotPairProgressEvent(payload: unknown): void {
           Math.max(0, Math.round((Number(data.progress ?? 0) / total) * 100)),
         )
       : 0;
+  const current = bergamotPairProgress$.peek();
+  if (current[data.pairKey] === pct) return;
   bergamotPairProgress$.set({
-    ...bergamotPairProgress$.peek(),
+    ...current,
     [data.pairKey]: pct,
   });
 }

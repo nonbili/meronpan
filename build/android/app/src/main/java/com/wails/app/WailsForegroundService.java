@@ -29,9 +29,11 @@ public class WailsForegroundService extends android.app.Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String title = "Wails";
         String text = "Running in the background";
+        int progress = -1;
         if (intent != null) {
             if (intent.getStringExtra("title") != null) title = intent.getStringExtra("title");
             if (intent.getStringExtra("text") != null) text = intent.getStringExtra("text");
+            progress = intent.getIntExtra("progress", -1);
         }
 
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -49,21 +51,26 @@ public class WailsForegroundService extends android.app.Service {
             contentIntent = PendingIntent.getActivity(this, 0, launch, piFlags);
         }
 
-        Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_popup_sync)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setOngoing(true)
-                .setContentIntent(contentIntent)
-                .build();
+                .setOnlyAlertOnce(true)
+                .setContentIntent(contentIntent);
+        if (progress >= 0) {
+            builder.setProgress(100, Math.min(100, progress), false);
+        }
+        Notification n = builder.build();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
             startForeground(NOTIFICATION_ID, n);
         }
-        // Restart if the OS kills us while still wanted.
-        return START_STICKY;
+        // Do not respawn an empty service if the OS kills the process mid-download;
+        // resumable HTTP Range downloads pick up on the next launch.
+        return START_NOT_STICKY;
     }
 
     @Nullable

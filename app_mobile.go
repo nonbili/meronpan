@@ -134,7 +134,10 @@ type App struct {
 func NewApp() *App {
 	dir := appStateDir()
 	log.Printf("meronpan mobile: stateDir=%s", dir)
-	store := bergamot.NewStore(bergamot.StoreOptions{StateDir: dir})
+	store := bergamot.NewStore(bergamot.StoreOptions{
+		StateDir:          dir,
+		DownloadLifecycle: newMobileDownloadLifecycle(),
+	})
 	return &App{
 		stateDir: dir,
 		prefs:    loadUIPrefs(dir),
@@ -203,7 +206,10 @@ func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.prefs = loadUIPrefs(a.stateDir)
 	if a.bergamot == nil {
-		store := bergamot.NewStore(bergamot.StoreOptions{StateDir: a.stateDir})
+		store := bergamot.NewStore(bergamot.StoreOptions{
+			StateDir:          a.stateDir,
+			DownloadLifecycle: newMobileDownloadLifecycle(),
+		})
 		a.bergamot = bergamot.NewEngine(bergamot.EngineOptions{
 			Store: store,
 			Emit:  a.emit,

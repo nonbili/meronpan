@@ -83,6 +83,9 @@ func (s *Store) EnsureRuntime(ctx context.Context, onProgress ProgressFunc) (Run
 		return files, nil
 	}
 
+	updateBG, endBG := s.beginDownload("runtime")
+	defer endBG()
+
 	wasmRecs, err := s.fetchRemoteSettingsRecords(ctx, "translations-wasm")
 	if err != nil {
 		return RuntimeFiles{}, err
@@ -141,8 +144,11 @@ func (s *Store) EnsureRuntime(ctx context.Context, onProgress ProgressFunc) (Run
 		attURL := s.attachmentsBaseURL + strings.TrimLeft(it.rec.Attachment.Location, "/")
 		baseDone := doneBytes
 		if err := s.downloadRawVerified(ctx, attURL, it.dest, it.pinnedHash, func(n int64) {
-			if onProgress != nil && totalBytes > 0 {
-				onProgress(float64(baseDone+n), float64(totalBytes))
+			if totalBytes > 0 {
+				updateBG(float64(baseDone+n), float64(totalBytes))
+				if onProgress != nil {
+					onProgress(float64(baseDone+n), float64(totalBytes))
+				}
 			}
 		}); err != nil {
 			return RuntimeFiles{}, err

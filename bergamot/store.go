@@ -15,6 +15,12 @@ import (
 
 type ProgressFunc func(progress, total float64)
 
+// DownloadLifecycle keeps mobile OSes from suspending or killing the app
+// while runtime or model artifacts are downloading.
+type DownloadLifecycle interface {
+	Begin(label string) (update func(progress, total float64), end func())
+}
+
 // RuntimeFiles holds relative asset paths (served via /bergamot-assets/<rel>)
 // for the verified Bergamot WASM + fastText WASM + LID model on disk.
 type RuntimeFiles struct {
@@ -58,6 +64,9 @@ type StoreOptions struct {
 	RegistryCacheMaxAge time.Duration
 	// PinnedRuntimeHashes overrides the default pinned SHA-256 digests (for tests).
 	PinnedRuntimeHashes *RuntimeHashes
+	// DownloadLifecycle optionally wraps network downloads (e.g. Android foreground
+	// service or iOS UIApplication background task).
+	DownloadLifecycle DownloadLifecycle
 }
 
 // Store manages downloading, verifying, caching, and serving Bergamot models
@@ -70,6 +79,7 @@ type Store struct {
 	httpClient         *http.Client
 	cacheMaxAge        time.Duration
 	pinnedHashes       RuntimeHashes
+	downloadLifecycle  DownloadLifecycle
 
 	mu       sync.Mutex
 	registry *Registry
@@ -115,8 +125,23 @@ func NewStore(opts StoreOptions) *Store {
 		httpClient:         httpClient,
 		cacheMaxAge:        maxAge,
 		pinnedHashes:       pinned,
+		downloadLifecycle:  opts.DownloadLifecycle,
 		pairLock:           make(map[string]*sync.Mutex),
 	}
+}
+
+func (s *Store) beginDownload(label string) (update func(progress, total float64), end func()) {
+	if s.downloadLifecycle == nil {
+		return func(float64, float64) {}, func() {}
+	}
+	update, end = s.downloadLifecycle.Begin(label)
+	if update == nil {
+		update = func(float64, float64) {}
+	}
+	if end == nil {
+		end = func() {}
+	}
+	return update, end
 }
 
 // RootDir returns the directory containing all Bergamot artifacts.
@@ -183,6 +208,9 @@ func (s *Store) EnsurePair(ctx context.Context, spec ModelSpec, onProgress Progr
 		return PairFiles{}, err
 	}
 
+	updateBG, endBG := s.beginDownload(spec.PairKey)
+	defer endBG()
+
 	baseURL := strings.TrimRight(spec.BaseURL, "/")
 	if baseURL == "" {
 		baseURL = s.modelsBaseURL
@@ -216,16 +244,34 @@ func (s *Store) EnsurePair(ctx context.Context, spec ModelSpec, onProgress Progr
 	var totalDiskBytes int64
 	for i, art := range artifacts {
 		dest := filepath.Join(verDir, art.filename)
+		if info, statErr := os.Stat(dest); statErr == nil && !info.IsDir() && info.Size() > 0 {
+			if art.hash == "" || verifyFileSHA256(dest, art.hash) {
+				totalDiskBytes += info.Size()
+				if i == 0 {
+					updateBG(float64(expectedTotal), float64(expectedTotal))
+					if onProgress != nil {
+						onProgress(float64(expectedTotal), float64(expectedTotal))
+					}
+				}
+				continue
+			}
+		}
 		artURL := baseURL + "/" + strings.TrimLeft(art.ref.Path, "/")
 		var written int64
 		var err error
 		if i == 0 {
-			written, err = s.downloadGunzipVerified(ctx, artURL, dest, art.hash, func(n int64) {
+			written, err = s.downloadGunzipVerified(ctx, artURL, dest, art.hash, func(done, total int64) {
+				denom := total
+				if denom <= 0 {
+					denom = expectedTotal
+				}
+				cur := done
+				if cur > denom {
+					cur = denom
+				}
+				updateBG(float64(cur), float64(denom))
 				if onProgress != nil {
-					if n > expectedTotal {
-						n = expectedTotal
-					}
-					onProgress(float64(n), float64(expectedTotal))
+					onProgress(float64(cur), float64(denom))
 				}
 			})
 		} else {

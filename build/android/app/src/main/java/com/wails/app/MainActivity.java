@@ -32,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
@@ -121,6 +122,33 @@ public class MainActivity extends AppCompatActivity {
 
         // Load the application
         loadApplication();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBackAction();
+            }
+        });
+    }
+
+    private void handleBackAction() {
+        if (webView == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        webView.evaluateJavascript(
+            "(function(){return !!(window.__meronpanHandleBack && window.__meronpanHandleBack());})()",
+            value -> {
+                if ("true".equals(value)) {
+                    return;
+                }
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    moveTaskToBack(true);
+                }
+            }
+        );
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -212,6 +240,12 @@ public class MainActivity extends AppCompatActivity {
                             new java.util.HashMap<>(),
                             new java.io.ByteArrayInputStream("{}".getBytes())
                         );
+                    }
+
+                    // Stream Bergamot runtime and model files directly from app storage
+                    // instead of buffering multi-megabyte files through Go + JNI byte[].
+                    if (path != null && path.startsWith("/bergamot-assets/")) {
+                        return serveBergamotAsset(path.substring("/bergamot-assets/".length()));
                     }
 
                     // Stream captured photos/videos from the cache with HTTP Range
@@ -414,6 +448,41 @@ public class MainActivity extends AppCompatActivity {
         String abs = file.getAbsolutePath();
         String rel = abs.startsWith(base) ? abs.substring(base.length()) : file.getName();
         return "/__capture__/" + Uri.encode(rel, "/");
+    }
+
+    /**
+     * Stream a Bergamot WASM or model file directly from app storage without
+     * copying it into Go or Java heap buffers.
+     */
+    private WebResourceResponse serveBergamotAsset(String relPath) {
+        try {
+            File root = new File(getFilesDir(), "meronpan/bergamot");
+            String decoded = Uri.decode(relPath);
+            if (decoded == null || decoded.isEmpty() || decoded.contains("..")) {
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            File file = new File(root, decoded);
+            String rootCanon = root.getCanonicalPath();
+            String fileCanon = file.getCanonicalPath();
+            if (!fileCanon.startsWith(rootCanon + File.separator) || !file.exists() || !file.isFile()) {
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            String mime = file.getName().toLowerCase().endsWith(".wasm")
+                    ? "application/wasm"
+                    : "application/octet-stream";
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "private, max-age=3600");
+            headers.put("Content-Length", String.valueOf(file.length()));
+            return new WebResourceResponse(mime, null, 200, "OK", headers,
+                    new java.io.FileInputStream(file));
+        } catch (Exception e) {
+            Log.e(TAG, "serveBergamotAsset failed: " + relPath, e);
+            return new WebResourceResponse("text/plain", "UTF-8", 500, "Error",
+                    new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+        }
     }
 
     /**
@@ -938,23 +1007,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        unregisterSystemEventReceivers();
-        if (bridge != null) {
-            bridge.shutdown();
-        }
-        if (webView != null) {
-            webView.destroy();
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (bridge != null && (level == TRIM_MEMORY_RUNNING_LOW
+                || level == TRIM_MEMORY_RUNNING_CRITICAL
+                || level >= TRIM_MEMORY_BACKGROUND)) {
+            bridge.onLowMemory();
         }
     }
 
     @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
+    protected void onDestroy() {
+        super.onDestroy();
+        unregisterSystemEventReceivers();
+        if (bridge != null) {
+            bridge.setWebView(null);
+        }
+        if (webView != null) {
+            android.view.ViewParent parent = webView.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(webView);
+            }
+            webView.destroy();
+            webView = null;
         }
     }
 }

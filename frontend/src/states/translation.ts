@@ -410,13 +410,27 @@ export function handleTranslateProgressEvent(payload: unknown): void {
     total?: number;
   };
   if (!data.requestId) return;
+  const progress = Number(data.progress ?? 0);
+  const total = Number(data.total ?? 1);
+  const nextPct =
+    total > 0 ? Math.min(100, Math.max(0, Math.round((progress / total) * 100))) : 0;
   for (const [tabId, rt] of tabRuntimes.entries()) {
     if (rt.activeRequestId === data.requestId) {
+      const existing = findTab(tabId)?.translateProgress;
+      if (existing && existing.total > 0) {
+        const prevPct = Math.min(
+          100,
+          Math.max(0, Math.round((existing.progress / existing.total) * 100)),
+        );
+        if (prevPct === nextPct) {
+          return;
+        }
+      }
       updateTab(tabId, (tab) => ({
         ...tab,
         translateProgress: {
-          progress: Number(data.progress ?? 0),
-          total: Number(data.total ?? 1),
+          progress,
+          total,
         },
       }));
       return;

@@ -16,7 +16,13 @@ import { invoke, subscribeEvent } from "./lib/bridge";
 import { useTranslation } from "./lib/i18n";
 import { subscribeSystemTheme } from "./lib/theme";
 import type { UpdateStatus } from "./lib/update";
-import { autoUpdateCheck$, isMobile$, theme$ } from "./states/app";
+import {
+  autoUpdateCheck$,
+  changelogOpen$,
+  isMobile$,
+  settingsOpen$,
+  theme$,
+} from "./states/app";
 import {
   handleArgosInstallProgressEvent,
   handleArgosPairProgressEvent,
@@ -118,6 +124,25 @@ export function App() {
     window.addEventListener("pagehide", onFlush);
     window.addEventListener("beforeunload", onFlush);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    (window as any).__meronpanHandleBack = () => {
+      if (sourcePickerOpen$.peek()) {
+        sourcePickerOpen$.set(false);
+        return true;
+      }
+      if (targetPickerOpen$.peek()) {
+        targetPickerOpen$.set(false);
+        return true;
+      }
+      if (changelogOpen$.peek()) {
+        changelogOpen$.set(false);
+        return true;
+      }
+      if (settingsOpen$.peek()) {
+        settingsOpen$.set(false);
+        return true;
+      }
+      return false;
+    };
 
     return () => {
       stopBergamot();
@@ -126,6 +151,7 @@ export function App() {
       window.removeEventListener("pagehide", onFlush);
       window.removeEventListener("beforeunload", onFlush);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      delete (window as any).__meronpanHandleBack;
       offPairing();
       offProgress();
       offPairProgress();

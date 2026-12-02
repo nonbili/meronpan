@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -444,6 +445,152 @@ func TestPairsOverviewOfflineSurfacesDownloadedAndLoadError(t *testing.T) {
 	}
 	if len(ov.Pairs) != 1 || ov.Pairs[0].PairKey != "fr-en" || !ov.Pairs[0].Downloaded {
 		t.Fatalf("expected already-downloaded fr-en pair surfaced offline, got %+v", ov.Pairs)
+	}
+}
+
+func TestResumableDownloadsAcrossInterruptions(t *testing.T) {
+	rawPayload := bytes.Repeat([]byte("raw-runtime-chunk-"), 4096) // ~73 KB
+	rawHash := sha256Hex(rawPayload)
+
+	modelRaw := bytes.Repeat([]byte("model-weights-data-"), 4096)
+	modelHash := sha256Hex(modelRaw)
+	modelGz := gzipBytes(t, modelRaw)
+
+	var (
+		mu              sync.Mutex
+		rawRequests     int
+		rawSawRange     bool
+		modelRequests   int
+		modelSawRange   bool
+		cutFirstAttempt = true
+	)
+
+	serveWithRange := func(w http.ResponseWriter, r *http.Request, data []byte, isFirstCut bool) {
+		rangeHdr := r.Header.Get("Range")
+		if strings.HasPrefix(rangeHdr, "bytes=") {
+			spec := strings.TrimPrefix(rangeHdr, "bytes=")
+			parts := strings.SplitN(spec, "-", 2)
+			var start int64
+			_, _ = fmt.Sscanf(parts[0], "%d", &start)
+			if start >= int64(len(data)) {
+				w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+				return
+			}
+			chunk := data[start:]
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, len(data)-1, len(data)))
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(chunk)))
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(chunk)
+			return
+		}
+		if isFirstCut {
+			// Advertise full Content-Length, send half, then hijack/close to simulate abrupt drop.
+			half := len(data) / 2
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(data[:half])
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			if hj, ok := w.(http.Hijacker); ok {
+				if conn, _, err := hj.Hijack(); err == nil {
+					_ = conn.Close()
+				}
+			}
+			return
+		}
+		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(data)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(data)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		cut := cutFirstAttempt
+		switch r.URL.Path {
+		case "/raw.wasm":
+			rawRequests++
+			reqNum := rawRequests
+			if r.Header.Get("Range") != "" {
+				rawSawRange = true
+			}
+			mu.Unlock()
+			serveWithRange(w, r, rawPayload, cut && reqNum == 1)
+		case "/model.bin.gz":
+			modelRequests++
+			reqNum := modelRequests
+			if r.Header.Get("Range") != "" {
+				modelSawRange = true
+			}
+			mu.Unlock()
+			serveWithRange(w, r, modelGz, cut && reqNum == 1)
+		default:
+			mu.Unlock()
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	store := NewStore(StoreOptions{
+		StateDir:   t.TempDir(),
+		HTTPClient: srv.Client(),
+	})
+
+	// 1. Raw download interrupted mid-stream, then resumed with Range.
+	rawDest := filepath.Join(store.RootDir(), "runtime", "test.wasm")
+	if err := store.downloadRawVerified(t.Context(), srv.URL+"/raw.wasm", rawDest, rawHash, nil); err == nil {
+		t.Fatalf("expected first interrupted raw download to fail")
+	}
+	if !fileNonEmpty(rawDest + ".part") {
+		t.Fatalf("expected .part file to be retained after interrupted raw download")
+	}
+	if err := store.downloadRawVerified(t.Context(), srv.URL+"/raw.wasm", rawDest, rawHash, nil); err != nil {
+		t.Fatalf("resumed raw download failed: %v", err)
+	}
+	if !rawSawRange {
+		t.Fatalf("expected second raw download to send Range header")
+	}
+	if !verifyFileSHA256(rawDest, rawHash) {
+		t.Fatalf("resumed raw file failed SHA-256 verification")
+	}
+	if _, err := os.Stat(rawDest + ".part"); !os.IsNotExist(err) {
+		t.Fatalf("expected .part file to be removed after raw completion")
+	}
+
+	// 2. Gzipped model download interrupted mid-stream, then resumed with Range and gunzipped.
+	modelDest := filepath.Join(store.RootDir(), "pairs", "en-de", "v1", "model.bin")
+	if _, err := store.downloadGunzipVerified(t.Context(), srv.URL+"/model.bin.gz", modelDest, modelHash, nil); err == nil {
+		t.Fatalf("expected first interrupted gzip download to fail")
+	}
+	if !fileNonEmpty(modelDest + ".part") {
+		t.Fatalf("expected .part file to be retained after interrupted gzip download")
+	}
+	n, err := store.downloadGunzipVerified(t.Context(), srv.URL+"/model.bin.gz", modelDest, modelHash, nil)
+	if err != nil {
+		t.Fatalf("resumed gzip download failed: %v", err)
+	}
+	if !modelSawRange {
+		t.Fatalf("expected second gzip download to send Range header")
+	}
+	if n != int64(len(modelRaw)) || !verifyFileSHA256(modelDest, modelHash) {
+		t.Fatalf("resumed gzip file mismatch: n=%d want=%d", n, len(modelRaw))
+	}
+	if _, err := os.Stat(modelDest + ".part"); !os.IsNotExist(err) {
+		t.Fatalf("expected .part file to be removed after gzip completion")
+	}
+
+	// 3. Stale/corrupt .part file recovers automatically by retrying from byte 0.
+	mu.Lock()
+	cutFirstAttempt = false
+	mu.Unlock()
+	corruptDest := filepath.Join(store.RootDir(), "runtime", "recover.wasm")
+	_ = os.MkdirAll(filepath.Dir(corruptDest), 0o700)
+	_ = os.WriteFile(corruptDest+".part", []byte("corrupt-prefix-bytes"), 0o600)
+	if err := store.downloadRawVerified(t.Context(), srv.URL+"/raw.wasm", corruptDest, rawHash, nil); err != nil {
+		t.Fatalf("download with corrupt .part should recover via retry, got: %v", err)
+	}
+	if !verifyFileSHA256(corruptDest, rawHash) {
+		t.Fatalf("recovered file failed SHA-256 verification")
 	}
 }
 

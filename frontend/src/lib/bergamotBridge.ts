@@ -34,11 +34,46 @@ export function detectBergamotSupport(): {
   return { available: true, reason: "" };
 }
 
+const MOBILE_MAX_CACHED_MODELS = 1;
+const MOBILE_MODEL_IDLE_MS = 60 * 1000;
+
+let workerConfig: { maxCachedModels: number; modelIdleMs: number } | null = null;
+let activeWorkerRef: Worker | null = null;
+
+function isLikelyMobileHost(): boolean {
+  if (typeof window !== "undefined") {
+    const platform = (window as any).wails?.platform?.();
+    if (platform === "android" || platform === "ios") {
+      return true;
+    }
+  }
+  if (typeof navigator !== "undefined") {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  }
+  return false;
+}
+
+export function configureBergamotForMobile(): void {
+  workerConfig = {
+    maxCachedModels: MOBILE_MAX_CACHED_MODELS,
+    modelIdleMs: MOBILE_MODEL_IDLE_MS,
+  };
+  if (activeWorkerRef) {
+    activeWorkerRef.postMessage({ type: "configure", ...workerConfig });
+  }
+}
+
 /**
  * Connects Meronpan's Go backend to the Bergamot Web Worker so both GUI and
  * localhost MCP requests can run on-device translation (even while hidden in tray).
  */
 export function startBergamotBridge(onReady?: () => void): () => void {
+  if (isLikelyMobileHost()) {
+    workerConfig = {
+      maxCachedModels: MOBILE_MAX_CACHED_MODELS,
+      modelIdleMs: MOBILE_MODEL_IDLE_MS,
+    };
+  }
   const support = detectBergamotSupport();
   void invoke("bergamot.ready", support)
     .then(() => {
@@ -52,29 +87,58 @@ export function startBergamotBridge(onReady?: () => void): () => void {
 
   let worker: Worker | null = null;
   let activeJobId: string | null = null;
+  let terminateWhenIdle = false;
   const cancelledJobs = new Set<string>();
+
+  const terminateWorker = () => {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+      activeWorkerRef = null;
+    }
+    terminateWhenIdle = false;
+  };
 
   const ensureWorker = (): Worker => {
     if (worker) return worker;
     const w = new Worker(
       new URL("../workers/bergamot.worker.ts", import.meta.url),
     );
+    if (workerConfig) {
+      w.postMessage({ type: "configure", ...workerConfig });
+    }
     w.onmessage = (event: MessageEvent<any>) => {
       const reply = event.data;
+      if (reply?.type === "idle-empty") {
+        // On mobile, terminating the idle worker returns WASM linear memory
+        // (which cannot shrink in place) back to the OS.
+        if (workerConfig && activeJobId === null) {
+          terminateWorker();
+        }
+        return;
+      }
       if (!reply?.jobId) return;
       if (activeJobId === reply.jobId) {
         activeJobId = null;
       }
       if (cancelledJobs.has(reply.jobId)) {
         cancelledJobs.delete(reply.jobId);
+        if (terminateWhenIdle && activeJobId === null) {
+          terminateWorker();
+        }
         return;
       }
       void invoke("bergamot.reply", reply).catch(() => undefined);
+      if (terminateWhenIdle && activeJobId === null) {
+        terminateWorker();
+      }
     };
     w.onerror = (event) => {
       const failedId = activeJobId;
       activeJobId = null;
       worker = null;
+      activeWorkerRef = null;
+      terminateWhenIdle = false;
       w.terminate();
       if (failedId && !cancelledJobs.has(failedId)) {
         void invoke("bergamot.reply", {
@@ -84,6 +148,7 @@ export function startBergamotBridge(onReady?: () => void): () => void {
       }
     };
     worker = w;
+    activeWorkerRef = w;
     return w;
   };
 
@@ -105,8 +170,22 @@ export function startBergamotBridge(onReady?: () => void): () => void {
           cancelledJobs.add(jobId);
           if (activeJobId === jobId && worker) {
             activeJobId = null;
-            worker.terminate();
-            worker = null;
+            terminateWorker();
+          }
+        })
+      : null;
+
+  const offLowMemory =
+    typeof eventsOn === "function"
+      ? eventsOn("bergamot.lowMemory", () => {
+          if (!worker) return;
+          if (activeJobId === null) {
+            // Terminate the idle worker so WebAssembly linear memory is
+            // immediately returned to the OS.
+            terminateWorker();
+          } else {
+            terminateWhenIdle = true;
+            worker.postMessage({ type: "evict" });
           }
         })
       : null;
@@ -114,9 +193,7 @@ export function startBergamotBridge(onReady?: () => void): () => void {
   return () => {
     if (typeof offJob === "function") offJob();
     if (typeof offCancel === "function") offCancel();
-    if (worker) {
-      worker.terminate();
-      worker = null;
-    }
+    if (typeof offLowMemory === "function") offLowMemory();
+    terminateWorker();
   };
 }
