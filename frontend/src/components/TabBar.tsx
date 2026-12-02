@@ -61,7 +61,7 @@ export function TabBar() {
   const canClose = tabs.length > 1;
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/60 bg-header px-2">
+    <div className="box-content flex h-9 shrink-0 items-center gap-1 border-b border-border/60 bg-header pt-[env(safe-area-inset-top)] ps-[calc(0.5rem+var(--window-controls-left,0px))] pe-2">
       <div
         ref={stripRef}
         role="tablist"

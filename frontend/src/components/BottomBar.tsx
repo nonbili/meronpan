@@ -44,7 +44,7 @@ export function BottomBar() {
     translating && progressPct !== null && progressPct < 100;
 
   return (
-    <footer className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-3">
+    <footer className="box-content flex h-11 shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-3 pb-[env(safe-area-inset-bottom)]">
       <div className="flex min-w-0 items-center gap-2">
         {isMobile ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-secondary">

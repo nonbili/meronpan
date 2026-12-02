@@ -218,7 +218,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="relative flex h-dvh flex-col bg-surface text-primary">
+    <div className="relative flex h-dvh flex-col bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-primary">
       <TabBar />
       <LanguageBar />
       {!isMobile && <UpdateBanner />}
