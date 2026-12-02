@@ -1,0 +1,1 @@
+- Build the on-device translator into the Linux and Windows apps, so updates from any version include it
