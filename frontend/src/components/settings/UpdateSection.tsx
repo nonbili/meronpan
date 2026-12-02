@@ -4,19 +4,38 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileText,
   Loader2,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
 import { useTranslation } from "../../lib/i18n";
 import { openExternal } from "../../lib/update";
-import { autoUpdateCheck$, setAutoUpdateCheck } from "../../states/app";
+import {
+  autoUpdateCheck$,
+  changelogOpen$,
+  setAutoUpdateCheck,
+} from "../../states/app";
 import {
   applyDownloadedUpdate,
   runUpdateCheck,
   startUpdateDownload,
   update$,
 } from "../../states/update";
+
+function ChangelogLink() {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={() => changelogOpen$.set(true)}
+      className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary hover:text-primary cursor-pointer"
+    >
+      <FileText size={11} />
+      <span>{t("changelog.title")}</span>
+    </button>
+  );
+}
 
 function formatMegabytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
@@ -41,6 +60,7 @@ export function UpdateSection() {
         <div className="rounded-lg border border-border bg-app/50 px-3 py-2.5 text-xs text-secondary">
           {t("updates.managedExternally")}
         </div>
+        <ChangelogLink />
       </section>
     );
   }
@@ -224,6 +244,8 @@ export function UpdateSection() {
           </p>
         )}
       </div>
+
+      <ChangelogLink />
     </section>
   );
 }

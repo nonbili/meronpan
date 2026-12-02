@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useValue } from "@legendapp/state/react";
 import { X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
-import { settingsOpen$ } from "../states/app";
+import { changelogOpen$, settingsOpen$ } from "../states/app";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import { ArgosSection } from "./settings/ArgosSection";
 import { ConnectedAppsSection } from "./settings/ConnectedAppsSection";
@@ -17,7 +17,9 @@ export function SettingsModal() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") settingsOpen$.set(false);
+      // The changelog opens on top of Settings and closes first.
+      if (e.key === "Escape" && !changelogOpen$.peek())
+        settingsOpen$.set(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useValue } from "@legendapp/state/react";
 import { BottomBar } from "./components/BottomBar";
 import { LanguageBar } from "./components/LanguageBar";
+import { ChangelogDialog } from "./components/ChangelogDialog";
 import { LanguagePickerDialog } from "./components/LanguagePickerDialog";
 import { PairingDialog } from "./components/PairingDialog";
 import { ResultPane } from "./components/ResultPane";
@@ -208,6 +209,7 @@ export function App() {
       />
 
       <SettingsModal />
+      <ChangelogDialog />
       <PairingDialog />
     </div>
   );

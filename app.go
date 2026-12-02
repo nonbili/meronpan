@@ -497,6 +497,8 @@ func (a *App) Invoke(command string, payload map[string]any) (any, error) {
 	switch {
 	case command == "app.info" || command == "app.setLanguage" || command == "app.openExternal" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
 		return a.handlePrefsCommand(command, payload)
+	case strings.HasPrefix(command, "changelog."):
+		return a.handleChangelogCommand(command)
 	case strings.HasPrefix(command, "update."):
 		return a.handleUpdateCommand(command)
 	case strings.HasPrefix(command, "translate."):

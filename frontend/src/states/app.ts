@@ -69,6 +69,7 @@ export const autoUpdateCheck$ = observable<boolean>(true);
 export const trayMonochrome$ = observable<boolean>(true);
 export const dismissedUpdateVersion$ = observable<string | null>(null);
 export const settingsOpen$ = observable<boolean>(false);
+export const changelogOpen$ = observable<boolean>(false);
 
 export async function setTheme(mode: ThemeMode): Promise<void> {
   const normalized = normalizeThemeMode(mode);

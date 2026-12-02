@@ -6,6 +6,7 @@ require (
 	github.com/coder/acp-go-sdk v0.20.0
 	github.com/modelcontextprotocol/go-sdk v1.7.0
 	github.com/wailsapp/wails/v3 v3.1.0
+	golang.org/x/net v0.60.0
 )
 
 require (
