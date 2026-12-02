@@ -84,4 +84,27 @@
   .menu-surface {
     @apply rounded-xl border border-border bg-surface p-1 text-primary shadow-2xl;
   }
+
+  /* A long tab label fades out at its end instead of an ellipsis. Where the
+     close button shows, the fade ends 1rem early, clear of the button and its
+     shadow. */
+  .tab-label {
+    --tab-fade-start: 1rem;
+    --tab-fade-end: 0rem;
+    --tab-fade-dir: to right;
+    mask-image: linear-gradient(
+      var(--tab-fade-dir),
+      black calc(100% - var(--tab-fade-start)),
+      transparent calc(100% - var(--tab-fade-end))
+    );
+  }
+  [dir="rtl"] .tab-label {
+    --tab-fade-dir: to left;
+  }
+  .tab-label-before-x,
+  .group:hover .tab-label-closable,
+  .group:focus-within .tab-label-closable {
+    --tab-fade-start: 2rem;
+    --tab-fade-end: 1rem;
+  }
 }

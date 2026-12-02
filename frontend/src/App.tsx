@@ -40,6 +40,7 @@ import {
   setTargetLanguage,
   sourcePickerOpen$,
   swapLanguages,
+  switchTabBy,
   switchTabByIndex,
   tabs$,
   targetPickerOpen$,
@@ -144,6 +145,12 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+Tab / Ctrl+Shift+Tab cycle tabs on every platform, as in browsers.
+      if (e.key === "Tab" && e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        switchTabBy(e.shiftKey ? -1 : 1);
+        return;
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const key = e.key.toLowerCase();

@@ -345,6 +345,15 @@ export function switchTabByIndex(index: number): void {
   switchTab(tabs[index].id);
 }
 
+/** Switch to the tab `step` places away from the active one, wrapping around. */
+export function switchTabBy(step: number): void {
+  const tabs = tabs$.peek();
+  if (tabs.length < 2) return;
+  const current = tabs.findIndex((tab) => tab.id === activeTabId$.peek());
+  const next = (((current + step) % tabs.length) + tabs.length) % tabs.length;
+  switchTab(tabs[next].id);
+}
+
 export function closeTabs(
   tabIds: readonly string[],
   fallbackActiveId?: string,

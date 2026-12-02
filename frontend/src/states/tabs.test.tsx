@@ -779,4 +779,59 @@ describe("Translation tabs", () => {
     closeTabs(["t2"]);
     expect(tabs$.peek().map((t) => t.id)).toEqual(["t2"]);
   });
+  it("cycles tabs with Ctrl+Tab / Ctrl+Shift+Tab and closes a tab on middle-click", async () => {
+    installMockBridge(defaultMockResponses());
+    const { getAllByRole, getByLabelText } = render(<App />);
+    await waitFor(() => {
+      expect(getAllByRole("tab")).toHaveLength(1);
+    });
+
+    // A lone tab: Ctrl+Tab and middle-click leave it alone.
+    fireEvent.keyDown(document, { key: "Tab", ctrlKey: true });
+    fireEvent(
+      getAllByRole("tab")[0].parentElement!,
+      new MouseEvent("auxclick", { button: 1, bubbles: true }),
+    );
+    expect(getAllByRole("tab")).toHaveLength(1);
+
+    fireEvent.click(getByLabelText("New tab"));
+    fireEvent.click(getByLabelText("New tab"));
+    await waitFor(() => {
+      expect(getAllByRole("tab")).toHaveLength(3);
+      expect(getAllByRole("tab")[2].getAttribute("aria-selected")).toBe("true");
+    });
+    const selected = () =>
+      getAllByRole("tab").findIndex(
+        (tab) => tab.getAttribute("aria-selected") === "true",
+      );
+
+    // Ctrl+Tab wraps from the last tab to the first.
+    const next = new KeyboardEvent("keydown", {
+      key: "Tab",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(true);
+    await waitFor(() => expect(selected()).toBe(0));
+
+    // Ctrl+Shift+Tab wraps back to the last.
+    fireEvent.keyDown(document, { key: "Tab", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(selected()).toBe(2));
+    fireEvent.keyDown(document, { key: "Tab", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(selected()).toBe(1));
+
+    // Middle-click closes the clicked tab, not the active one.
+    const firstId = tabs$.peek()[0].id;
+    fireEvent(
+      getAllByRole("tab")[0].parentElement!,
+      new MouseEvent("auxclick", { button: 1, bubbles: true }),
+    );
+    await waitFor(() => {
+      expect(getAllByRole("tab")).toHaveLength(2);
+    });
+    expect(tabs$.peek().some((tab) => tab.id === firstId)).toBe(false);
+    expect(activeTabId$.peek()).toBe(tabs$.peek()[0].id);
+  });
 });

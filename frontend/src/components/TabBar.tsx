@@ -26,6 +26,12 @@ import { FloatingContextMenu } from "./menu/FloatingContextMenu";
 import { MenuItem } from "./menu/MenuItem";
 import { useTabDragSensors } from "./tabDrag";
 
+// Underlined tabs, as in Meron's message tabs: the underline carries the
+// accent and the label stays in the text colour.
+const ACTIVE_TAB = "border-accent font-semibold text-primary";
+const INACTIVE_TAB =
+  "border-transparent font-medium text-secondary hover:text-primary";
+
 export function TabBar() {
   const { t } = useTranslation();
   const tabs = useValue(tabs$);
@@ -55,12 +61,12 @@ export function TabBar() {
   const canClose = tabs.length > 1;
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border bg-tinted/60 px-2">
+    <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/60 bg-header px-2">
       <div
         ref={stripRef}
         role="tablist"
         aria-label={t("tabs.tabList")}
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 select-none"
+        className="flex min-w-0 items-stretch gap-1 self-stretch overflow-x-auto select-none [scrollbar-width:none]"
       >
         <DndContext
           sensors={sensors}
@@ -140,11 +146,19 @@ function SortableTab({
         event.preventDefault();
         onMenu(event.clientX, event.clientY);
       }}
-      className={`group flex max-w-[180px] shrink-0 items-center rounded-md border transition-colors ${
-        isActive
-          ? "border-border bg-surface text-primary shadow-2xs"
-          : "border-transparent text-secondary hover:bg-hover hover:text-primary"
-      } ${isDragging ? "z-20 bg-surface shadow-sm" : ""}`}
+      // Middle-click closes the tab, as in browsers. Preventing the middle
+      // mousedown stops the platform's autoscroll from starting.
+      onMouseDown={(event) => {
+        if (event.button === 1) event.preventDefault();
+      }}
+      onAuxClick={(event) => {
+        if (event.button !== 1 || !canClose) return;
+        event.preventDefault();
+        closeTab(tab.id);
+      }}
+      className={`group relative flex w-[12.5rem] min-w-12 shrink items-center border-b-2 text-xs transition-colors ${
+        isActive ? ACTIVE_TAB : INACTIVE_TAB
+      } ${isDragging ? "z-20 bg-header" : ""}`}
       {...listeners}
     >
       <button
@@ -153,9 +167,7 @@ function SortableTab({
         aria-selected={isActive}
         title={label}
         onClick={() => switchTab(tab.id)}
-        className={`flex min-w-0 items-center gap-1.5 rounded-md py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
-          canClose ? "ps-2 pe-1" : "px-2"
-        }`}
+        className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch px-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent cursor-pointer"
       >
         {tab.translating && !isActive && (
           <Loader2
@@ -164,7 +176,17 @@ function SortableTab({
             className="shrink-0 animate-spin text-accent"
           />
         )}
-        <span className="truncate">{label}</span>
+        <span
+          className={`tab-label min-w-0 flex-1 overflow-hidden whitespace-nowrap text-start ${
+            canClose
+              ? isActive
+                ? "tab-label-before-x"
+                : "tab-label-closable"
+              : ""
+          }`}
+        >
+          {label}
+        </span>
       </button>
       {canClose && (
         <button
@@ -176,9 +198,14 @@ function SortableTab({
             e.stopPropagation();
             closeTab(tab.id);
           }}
-          className="me-1 rounded p-0.5 text-secondary/70 transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+          // Overlay the label so revealing the × never takes tab width.
+          className={`absolute end-1 top-1/2 z-10 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-header text-secondary shadow-[-4px_0_4px_var(--color-header)] rtl:shadow-[4px_0_4px_var(--color-header)] hover:bg-active hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+            isActive
+              ? ""
+              : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+          }`}
         >
-          <X size={12} />
+          <X size={11} />
         </button>
       )}
     </div>
