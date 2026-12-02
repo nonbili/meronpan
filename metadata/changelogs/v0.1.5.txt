@@ -1,0 +1,6 @@
+- Translate with Firefox Translations natively: faster, uses about half the memory, and frees it when idle
+- Add an in-app changelog, opened from Settings
+- Remember the last five picks in each language picker and list them first
+- Restyle translation tabs; close with middle-click and switch with Ctrl+Tab
+- Move the settings button to the footer
+- Name the language that needs downloading instead of the pivot language

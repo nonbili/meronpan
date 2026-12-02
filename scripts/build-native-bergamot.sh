@@ -86,6 +86,11 @@ if [ -f "$OUT_ARTIFACT" ] && [ -f "$STAMP_FILE" ] && [ "$(cat "$STAMP_FILE")" = 
   exit 0
 fi
 
+# CMake 4 rejects projects declaring cmake_minimum_required < 3.5 (cpuinfo's
+# clog, among others). The environment variable reaches nested configures too;
+# older CMake ignores it.
+export CMAKE_POLICY_VERSION_MINIMUM=3.5
+
 # Locate cmake and ninja (PATH first, then Android SDK cmake).
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 CMAKE_BIN="$(command -v cmake || true)"
@@ -108,6 +113,9 @@ if [ ! -d "$SRC_DIR/translations/.git" ]; then
   echo "build-native-bergamot: cloning mozilla/translations (sparse: inference)..."
   git clone --filter=blob:none --no-checkout --depth 1 "$TRANSLATIONS_REPO" "$SRC_DIR/translations"
   git -C "$SRC_DIR/translations" sparse-checkout set --cone inference
+  # --no-checkout leaves the tree empty; populate it even when the pin is the
+  # remote HEAD (the fetch/checkout below is skipped in that case).
+  git -C "$SRC_DIR/translations" checkout --force HEAD
 fi
 
 if [ "$(git -C "$SRC_DIR/translations" rev-parse HEAD 2>/dev/null || true)" != "$TRANSLATIONS_COMMIT" ]; then
@@ -312,12 +320,50 @@ EOF
 
   windows-amd64)
     # Expects MSVC (cl.exe) on PATH (e.g. via ilammy/msvc-dev-cmd in CI or VS Developer Prompt).
+    #
+    # ssplit's internal PCRE2 build runs a nested CMake without a generator, so
+    # on Windows it uses Visual Studio, builds Debug (/MDd) and names the library
+    # pcre2-8-static[d].lib, none of which links into our Release /MT helper.
+    # Build PCRE2 ourselves with Ninja, Release and the static runtime instead.
+    PCRE2_VERSION="10.39"
+    PCRE2_SHA256="0781bd2536ef5279b1943471fdcdbd9961a2845e1d2c9ad849b9bd98ba1a9bd4"
+    PCRE2_TARBALL="$SRC_DIR/pcre2-$PCRE2_VERSION.tar.gz"
+    PCRE2_PREFIX="$BUILD_DIR/pcre2-install"
+    if [ ! -f "$PCRE2_TARBALL" ]; then
+      curl -fsSL -o "$PCRE2_TARBALL.tmp" \
+        "https://github.com/PhilipHazel/pcre2/releases/download/pcre2-$PCRE2_VERSION/pcre2-$PCRE2_VERSION.tar.gz"
+      mv "$PCRE2_TARBALL.tmp" "$PCRE2_TARBALL"
+    fi
+    if [ "$(hash_stream "$PCRE2_TARBALL" | awk '{print $1}')" != "$PCRE2_SHA256" ]; then
+      echo "Error: $PCRE2_TARBALL checksum mismatch" >&2
+      rm -f "$PCRE2_TARBALL"
+      exit 1
+    fi
+    if [ ! -f "$PCRE2_PREFIX/lib/pcre2-8-static.lib" ]; then
+      rm -rf "$SRC_DIR/pcre2-$PCRE2_VERSION" "$BUILD_DIR/pcre2-build"
+      tar -xzf "$PCRE2_TARBALL" -C "$SRC_DIR"
+      "$CMAKE_BIN" -S "$SRC_DIR/pcre2-$PCRE2_VERSION" -B "$BUILD_DIR/pcre2-build" -G Ninja \
+        "-DCMAKE_MAKE_PROGRAM=$NINJA_BIN" \
+        -DCMAKE_C_COMPILER=cl \
+        -DCMAKE_BUILD_TYPE=Release \
+        "-DCMAKE_INSTALL_PREFIX=$PCRE2_PREFIX" \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DPCRE2_STATIC_RUNTIME=ON \
+        -DPCRE2_SUPPORT_JIT=ON \
+        -DPCRE2_BUILD_PCRE2GREP=OFF \
+        -DPCRE2_BUILD_TESTS=OFF
+      "$CMAKE_BIN" --build "$BUILD_DIR/pcre2-build"
+      "$CMAKE_BIN" --install "$BUILD_DIR/pcre2-build"
+    fi
+
     "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
       -DCMAKE_C_COMPILER=cl \
       -DCMAKE_CXX_COMPILER=cl \
       -DMERONPAN_TARGET_ARM=OFF \
       -DBUILD_HELPER=ON \
-      -DBUILD_ARCH=x86-64-v2
+      -DBUILD_ARCH=x86-64-v2 \
+      "-DMERONPAN_PCRE2_LIBRARY=$PCRE2_PREFIX/lib/pcre2-8-static.lib" \
+      "-DMERONPAN_PCRE2_INCLUDE_DIR=$PCRE2_PREFIX/include"
 
     "$NINJA_BIN" -C "$BUILD_DIR" meronpan-bergamot
     cp "$BUILD_DIR/meronpan-bergamot.exe" "$OUT_ARTIFACT.tmp"
