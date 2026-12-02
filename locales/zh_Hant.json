@@ -46,7 +46,7 @@
   "engine.bergamot": "本機裝置",
   "engine.argos": "本機裝置 (Argos)",
   "engine.apple": "本機裝置 (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD 無法使用",
+  "engineHint.bergamot": "請重新安裝 Meronpan",
   "engineHint.argos": "在設定中啟用",
   "engineHint.cliMissing": "尚未安裝 CLI",
   "engineHint.generic": "無法使用",

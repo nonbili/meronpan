@@ -46,7 +46,7 @@
   "engine.bergamot": "本地引擎",
   "engine.argos": "本地引擎 (Argos)",
   "engine.apple": "本地引擎 (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD 不可用",
+  "engineHint.bergamot": "请重新安装 Meronpan",
   "engineHint.argos": "在设置中启用",
   "engineHint.cliMissing": "未安装 CLI",
   "engineHint.generic": "不可用",

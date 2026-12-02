@@ -46,7 +46,7 @@
   "engine.bergamot": "Στη συσκευή",
   "engine.argos": "Στη συσκευή (Argos)",
   "engine.apple": "Στη συσκευή (Apple)",
-  "engineHint.bergamot": "Το WebAssembly SIMD δεν είναι διαθέσιμο",
+  "engineHint.bergamot": "Επανεγκαταστήστε το Meronpan",
   "engineHint.argos": "Ενεργοποίηση στις Ρυθμίσεις",
   "engineHint.cliMissing": "Το CLI δεν είναι εγκατεστημένο",
   "engineHint.generic": "Μη διαθέσιμο",

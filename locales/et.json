@@ -46,7 +46,7 @@
   "engine.bergamot": "Seadmes",
   "engine.argos": "Seadmes (Argos)",
   "engine.apple": "Seadmes (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD pole saadaval",
+  "engineHint.bergamot": "Paigalda Meronpan uuesti",
   "engineHint.argos": "Luba seadetes",
   "engineHint.cliMissing": "CLI pole installitud",
   "engineHint.generic": "Pole saadaval",

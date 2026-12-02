@@ -46,7 +46,7 @@
   "engine.bergamot": "Ierīcē",
   "engine.argos": "Ierīcē (Argos)",
   "engine.apple": "Ierīcē (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD nav pieejams",
+  "engineHint.bergamot": "Pārinstalējiet Meronpan",
   "engineHint.argos": "Iespējot iestatījumos",
   "engineHint.cliMissing": "CLI nav instalēts",
   "engineHint.generic": "Nav pieejams",

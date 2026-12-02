@@ -46,7 +46,7 @@
   "engine.bergamot": "Di perangkat",
   "engine.argos": "Di perangkat (Argos)",
   "engine.apple": "Di perangkat (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD tidak tersedia",
+  "engineHint.bergamot": "Instal ulang Meronpan",
   "engineHint.argos": "Aktifkan di Pengaturan",
   "engineHint.cliMissing": "CLI tidak terpasang",
   "engineHint.generic": "Tidak tersedia",

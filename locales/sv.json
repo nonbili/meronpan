@@ -46,7 +46,7 @@
   "engine.bergamot": "På enheten",
   "engine.argos": "På enheten (Argos)",
   "engine.apple": "På enheten (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD inte tillgängligt",
+  "engineHint.bergamot": "Installera om Meronpan",
   "engineHint.argos": "Aktivera i Inställningar",
   "engineHint.cliMissing": "CLI inte installerat",
   "engineHint.generic": "Inte tillgängligt",

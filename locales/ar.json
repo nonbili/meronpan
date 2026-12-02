@@ -46,7 +46,7 @@
   "engine.bergamot": "على الجهاز",
   "engine.argos": "على الجهاز (Argos)",
   "engine.apple": "على الجهاز (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD غير متاح",
+  "engineHint.bergamot": "أعد تثبيت Meronpan",
   "engineHint.argos": "فعّله من الإعدادات",
   "engineHint.cliMissing": "أداة CLI غير مثبتة",
   "engineHint.generic": "غير متاح",

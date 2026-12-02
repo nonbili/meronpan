@@ -46,7 +46,7 @@
   "engine.bergamot": "Na urządzeniu",
   "engine.argos": "Na urządzeniu (Argos)",
   "engine.apple": "Na urządzeniu (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD niedostępne",
+  "engineHint.bergamot": "Zainstaluj ponownie Meronpan",
   "engineHint.argos": "Włącz w Ustawieniach",
   "engineHint.cliMissing": "CLI nie jest zainstalowane",
   "engineHint.generic": "Niedostępne",

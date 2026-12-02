@@ -46,7 +46,7 @@
   "engine.bergamot": "온디바이스",
   "engine.argos": "온디바이스 (Argos)",
   "engine.apple": "온디바이스 (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD를 사용할 수 없음",
+  "engineHint.bergamot": "Meronpan을 다시 설치하세요",
   "engineHint.argos": "설정에서 활성화",
   "engineHint.cliMissing": "CLI가 설치되지 않음",
   "engineHint.generic": "사용 불가",

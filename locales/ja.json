@@ -46,7 +46,7 @@
   "engine.bergamot": "端末内",
   "engine.argos": "端末内 (Argos)",
   "engine.apple": "端末内 (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD が利用できません",
+  "engineHint.bergamot": "Meronpan を再インストールしてください",
   "engineHint.argos": "設定で有効にしてください",
   "engineHint.cliMissing": "CLI がインストールされていません",
   "engineHint.generic": "利用できません",

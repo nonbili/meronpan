@@ -46,7 +46,7 @@
   "engine.bergamot": "Trên thiết bị",
   "engine.argos": "Trên thiết bị (Argos)",
   "engine.apple": "Trên thiết bị (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD không khả dụng",
+  "engineHint.bergamot": "Hãy cài đặt lại Meronpan",
   "engineHint.argos": "Bật trong Thiết lập",
   "engineHint.cliMissing": "Chưa cài CLI",
   "engineHint.generic": "Không khả dụng",

@@ -46,7 +46,7 @@
   "engine.bergamot": "Cihazda",
   "engine.argos": "Cihazda (Argos)",
   "engine.apple": "Cihazda (Apple)",
-  "engineHint.bergamot": "WebAssembly SIMD kullanılamıyor",
+  "engineHint.bergamot": "Meronpan'ı yeniden yükleyin",
   "engineHint.argos": "Ayarlar’da etkinleştirin",
   "engineHint.cliMissing": "CLI yüklü değil",
   "engineHint.generic": "Kullanılamıyor",
