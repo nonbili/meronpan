@@ -30,6 +30,11 @@ import {
 import { refreshBackends } from "./states/engines";
 import { type PendingPairing, pendingPairings$ } from "./states/mcp";
 import {
+  recentSourceLanguages$,
+  recentTargetLanguages$,
+  rememberLanguage,
+} from "./states/recentLanguages";
+import {
   activeTab$,
   addTab,
   closeActiveTab,
@@ -61,6 +66,8 @@ export function App() {
   const targetTag = activeTab.targetLanguage;
   const sourcePickerOpen = useValue(sourcePickerOpen$);
   const targetPickerOpen = useValue(targetPickerOpen$);
+  const recentSourceLanguages = useValue(recentSourceLanguages$);
+  const recentTargetLanguages = useValue(recentTargetLanguages$);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -203,7 +210,11 @@ export function App() {
         selectedTag={sourceTag}
         title={t("languagePicker.sourceTitle")}
         detectLabel={t("translator.detectLanguage")}
-        onSelect={setSourceLanguage}
+        recentTags={recentSourceLanguages}
+        onSelect={(tag) => {
+          setSourceLanguage(tag);
+          void rememberLanguage("source", tag);
+        }}
         onClose={() => sourcePickerOpen$.set(false)}
       />
 
@@ -211,7 +222,11 @@ export function App() {
         open={targetPickerOpen}
         tags={languageTags}
         selectedTag={targetTag}
-        onSelect={(tag) => void setTargetLanguage(tag)}
+        recentTags={recentTargetLanguages}
+        onSelect={(tag) => {
+          void setTargetLanguage(tag);
+          void rememberLanguage("target", tag);
+        }}
         onClose={() => targetPickerOpen$.set(false)}
       />
 

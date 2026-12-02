@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Idioma de origen",
   "languagePicker.searchPlaceholder": "Buscar idiomas…",
   "languagePicker.empty": "No hay idiomas coincidentes",
+  "languagePicker.recent": "Recientes",
+  "languagePicker.allLanguages": "Todos los idiomas",
   "languagePicker.close": "Cerrar",
   "problem.agent_not_found": "El motor seleccionado no está disponible.",
   "problem.agent_auth": "Inicia sesión primero en el motor seleccionado desde tu terminal.",

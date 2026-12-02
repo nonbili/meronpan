@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Мова оригіналу",
   "languagePicker.searchPlaceholder": "Пошук мов…",
   "languagePicker.empty": "Відповідних мов не знайдено",
+  "languagePicker.recent": "Нещодавні",
+  "languagePicker.allLanguages": "Усі мови",
   "languagePicker.close": "Закрити",
   "problem.agent_not_found": "Вибраний рушій недоступний.",
   "problem.agent_auth": "Спочатку увійдіть у вибраний рушій у терміналі.",

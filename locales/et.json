@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Lähtekeel",
   "languagePicker.searchPlaceholder": "Otsi keeli…",
   "languagePicker.empty": "Sobivaid keeli ei leitud",
+  "languagePicker.recent": "Hiljutised",
+  "languagePicker.allLanguages": "Kõik keeled",
   "languagePicker.close": "Sulge",
   "problem.agent_not_found": "Valitud mootor pole saadaval.",
   "problem.agent_auth": "Logi esmalt terminalis valitud mootorisse sisse.",

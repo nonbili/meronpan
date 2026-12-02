@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "來源語言",
   "languagePicker.searchPlaceholder": "搜尋語言…",
   "languagePicker.empty": "沒有相符的語言",
+  "languagePicker.recent": "最近使用",
+  "languagePicker.allLanguages": "所有語言",
   "languagePicker.close": "關閉",
   "problem.agent_not_found": "所選引擎無法使用。",
   "problem.agent_auth": "請先在終端機登入所選引擎。",

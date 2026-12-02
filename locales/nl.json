@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Brontaal",
   "languagePicker.searchPlaceholder": "Talen zoeken…",
   "languagePicker.empty": "Geen overeenkomende talen",
+  "languagePicker.recent": "Recent",
+  "languagePicker.allLanguages": "Alle talen",
   "languagePicker.close": "Sluiten",
   "problem.agent_not_found": "Geselecteerde engine is niet beschikbaar.",
   "problem.agent_auth": "Meld je eerst in je terminal aan bij de geselecteerde engine.",

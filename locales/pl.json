@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Język źródłowy",
   "languagePicker.searchPlaceholder": "Szukaj języków…",
   "languagePicker.empty": "Brak pasujących języków",
+  "languagePicker.recent": "Ostatnio używane",
+  "languagePicker.allLanguages": "Wszystkie języki",
   "languagePicker.close": "Zamknij",
   "problem.agent_not_found": "Wybrany silnik jest niedostępny.",
   "problem.agent_auth": "Najpierw zaloguj się do wybranego silnika w terminalu.",

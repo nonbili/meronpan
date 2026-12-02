@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Ausgangssprache",
   "languagePicker.searchPlaceholder": "Sprachen suchen…",
   "languagePicker.empty": "Keine passenden Sprachen",
+  "languagePicker.recent": "Zuletzt verwendet",
+  "languagePicker.allLanguages": "Alle Sprachen",
   "languagePicker.close": "Schließen",
   "problem.agent_not_found": "Ausgewählte Engine ist nicht verfügbar.",
   "problem.agent_auth": "Melde dich zuerst im Terminal bei der ausgewählten Engine an.",

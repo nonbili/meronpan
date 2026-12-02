@@ -33,6 +33,8 @@ export interface UIPrefs {
   autoUpdateCheck?: boolean;
   dismissedUpdateVersion?: string;
   trayMonochrome?: boolean;
+  recentSourceLanguages?: string[];
+  recentTargetLanguages?: string[];
 }
 
 const LANG_CACHE_KEY = "meronpan-language-cache";

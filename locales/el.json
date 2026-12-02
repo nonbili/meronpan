@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Γλώσσα προέλευσης",
   "languagePicker.searchPlaceholder": "Αναζήτηση γλωσσών…",
   "languagePicker.empty": "Δεν βρέθηκαν αντίστοιχες γλώσσες",
+  "languagePicker.recent": "Πρόσφατες",
+  "languagePicker.allLanguages": "Όλες οι γλώσσες",
   "languagePicker.close": "Κλείσιμο",
   "problem.agent_not_found": "Η επιλεγμένη μηχανή δεν είναι διαθέσιμη.",
   "problem.agent_auth": "Συνδεθείτε πρώτα στην επιλεγμένη μηχανή στο τερματικό σας.",

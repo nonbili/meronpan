@@ -28,6 +28,34 @@ type UIPrefs struct {
 	AutoUpdateCheck        *bool     `json:"autoUpdateCheck,omitempty"`        // nil defaults to true
 	DismissedUpdateVersion string    `json:"dismissedUpdateVersion,omitempty"` // version whose update banner was dismissed
 	TrayMonochrome         *bool     `json:"trayMonochrome,omitempty"`         // nil defaults to true; ignored on Windows
+	RecentSourceLanguages  []string  `json:"recentSourceLanguages,omitempty"`  // newest first, picked in the source picker
+	RecentTargetLanguages  []string  `json:"recentTargetLanguages,omitempty"`  // newest first, picked in the target picker
+}
+
+// maxRecentLanguages is how many recent picks each language picker keeps.
+const maxRecentLanguages = 5
+
+// normalizeRecentLanguages trims the tags, drops blanks and repeats (keeping
+// the newest), and caps the list.
+func normalizeRecentLanguages(tags []string) []string {
+	out := make([]string, 0, min(len(tags), maxRecentLanguages))
+	seen := make(map[string]struct{}, len(tags))
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		key := strings.ToLower(tag)
+		if _, dup := seen[key]; tag == "" || dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, tag)
+		if len(out) == maxRecentLanguages {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func boolPtr(v bool) *bool { return &v }
@@ -114,6 +142,8 @@ func loadUIPrefs(stateDir string) UIPrefs {
 		p.TrayMonochrome = boolPtr(true)
 	}
 	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
+	p.RecentSourceLanguages = normalizeRecentLanguages(p.RecentSourceLanguages)
+	p.RecentTargetLanguages = normalizeRecentLanguages(p.RecentTargetLanguages)
 	return p
 }
 
@@ -137,6 +167,8 @@ func saveUIPrefs(stateDir string, p UIPrefs) error {
 		p.TrayMonochrome = boolPtr(true)
 	}
 	p.DismissedUpdateVersion = strings.TrimSpace(p.DismissedUpdateVersion)
+	p.RecentSourceLanguages = normalizeRecentLanguages(p.RecentSourceLanguages)
+	p.RecentTargetLanguages = normalizeRecentLanguages(p.RecentTargetLanguages)
 	raw, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err

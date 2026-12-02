@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Kaynak dil",
   "languagePicker.searchPlaceholder": "Dil ara…",
   "languagePicker.empty": "Eşleşen dil yok",
+  "languagePicker.recent": "Son kullanılanlar",
+  "languagePicker.allLanguages": "Tüm diller",
   "languagePicker.close": "Kapat",
   "problem.agent_not_found": "Seçili motor kullanılamıyor.",
   "problem.agent_auth": "Önce terminalinizde seçili motora oturum açın.",

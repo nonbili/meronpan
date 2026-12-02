@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Bahasa sumber",
   "languagePicker.searchPlaceholder": "Cari bahasa…",
   "languagePicker.empty": "Tidak ada bahasa yang cocok",
+  "languagePicker.recent": "Terakhir digunakan",
+  "languagePicker.allLanguages": "Semua bahasa",
   "languagePicker.close": "Tutup",
   "problem.agent_not_found": "Mesin yang dipilih tidak tersedia.",
   "problem.agent_auth": "Masuk ke mesin yang dipilih di terminal terlebih dahulu.",

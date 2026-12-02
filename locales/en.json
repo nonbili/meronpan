@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Source language",
   "languagePicker.searchPlaceholder": "Search languages…",
   "languagePicker.empty": "No matching languages",
+  "languagePicker.recent": "Recent",
+  "languagePicker.allLanguages": "All languages",
   "languagePicker.close": "Close",
   "problem.agent_not_found": "Selected engine isn't available.",
   "problem.agent_auth": "Sign in to the selected engine in your terminal first.",

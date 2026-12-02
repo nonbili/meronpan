@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Исходный язык",
   "languagePicker.searchPlaceholder": "Поиск языков…",
   "languagePicker.empty": "Подходящие языки не найдены",
+  "languagePicker.recent": "Недавние",
+  "languagePicker.allLanguages": "Все языки",
   "languagePicker.close": "Закрыть",
   "problem.agent_not_found": "Выбранный движок недоступен.",
   "problem.agent_auth": "Сначала войдите в выбранный движок в терминале.",

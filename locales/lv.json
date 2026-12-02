@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Avota valoda",
   "languagePicker.searchPlaceholder": "Meklēt valodas…",
   "languagePicker.empty": "Nav atbilstošu valodu",
+  "languagePicker.recent": "Nesen izmantotās",
+  "languagePicker.allLanguages": "Visas valodas",
   "languagePicker.close": "Aizvērt",
   "problem.agent_not_found": "Izvēlētais dzinējs nav pieejams.",
   "problem.agent_auth": "Vispirms terminālī piesakieties izvēlētajā dzinējā.",

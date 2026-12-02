@@ -3,6 +3,8 @@ import { Check, Search, X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
 import { localizeLanguageTags } from "../lib/languages";
 
+const SECTION_HEADING = "pb-1 text-[11px] font-semibold text-secondary";
+
 interface LanguagePickerDialogProps {
   open: boolean;
   tags: readonly string[];
@@ -12,6 +14,8 @@ interface LanguagePickerDialogProps {
   title?: string;
   /** When set, the first item picks "" with this label (e.g. Detect language). */
   detectLabel?: string;
+  /** Recently picked tags, newest first, listed above the full list. */
+  recentTags?: readonly string[];
 }
 
 export function LanguagePickerDialog({
@@ -22,6 +26,7 @@ export function LanguagePickerDialog({
   onClose,
   title,
   detectLabel,
+  recentTags = [],
 }: LanguagePickerDialogProps) {
   const { t, locale } = useTranslation();
   const resolvedTitle = title ?? t("languagePicker.title");
@@ -43,6 +48,13 @@ export function LanguagePickerDialog({
     );
   }, [items, query]);
 
+  // Recent tags the engines no longer offer are left out.
+  const recentItems = useMemo(() => {
+    const byTag = new Map(items.map((item) => [item.tag.toLowerCase(), item]));
+    return recentTags.flatMap((tag) => byTag.get(tag.toLowerCase()) ?? []);
+  }, [items, recentTags]);
+  const showRecent = !query.trim() && recentItems.length > 0;
+
   useEffect(() => {
     if (!open) {
       setQuery("");
@@ -60,6 +72,36 @@ export function LanguagePickerDialog({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const renderItem = (
+    item: { tag: string; name: string },
+    group: "recent" | "all",
+  ) => {
+    const isSelected = item.tag.toLowerCase() === selectedTag.toLowerCase();
+    return (
+      <button
+        key={`${group}-${item.tag}`}
+        type="button"
+        onClick={() => {
+          onSelect(item.tag);
+          onClose();
+        }}
+        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
+          isSelected
+            ? "bg-active font-medium text-primary"
+            : "text-primary hover:bg-hover"
+        }`}
+      >
+        <span className="truncate">{item.name}</span>
+        <span className="flex items-center gap-2 shrink-0">
+          <span className="font-mono text-[11px] text-secondary">
+            {item.tag}
+          </span>
+          {isSelected && <Check size={14} className="text-accent" />}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div
@@ -121,38 +163,28 @@ export function LanguagePickerDialog({
               )}
             </button>
           )}
+          {showRecent && (
+            <>
+              <h3 className={`${SECTION_HEADING} px-3 pt-2.5`}>
+                {t("languagePicker.recent")}
+              </h3>
+              {recentItems.map((item) => renderItem(item, "recent"))}
+              {/* A full-width rule between the groups; the negative margin
+                  undoes the list's padding, and px-4.5 keeps the heading
+                  lined up with the others. */}
+              <h3
+                className={`${SECTION_HEADING} -mx-1.5 mt-1.5 border-t border-border px-4.5 pt-3`}
+              >
+                {t("languagePicker.allLanguages")}
+              </h3>
+            </>
+          )}
           {filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-secondary">
               {t("languagePicker.empty")}
             </div>
           ) : (
-            filtered.map((item) => {
-              const isSelected =
-                item.tag.toLowerCase() === selectedTag.toLowerCase();
-              return (
-                <button
-                  key={item.tag}
-                  type="button"
-                  onClick={() => {
-                    onSelect(item.tag);
-                    onClose();
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-active font-medium text-primary"
-                      : "text-primary hover:bg-hover"
-                  }`}
-                >
-                  <span className="truncate">{item.name}</span>
-                  <span className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-[11px] text-secondary">
-                      {item.tag}
-                    </span>
-                    {isSelected && <Check size={14} className="text-accent" />}
-                  </span>
-                </button>
-              );
-            })
+            filtered.map((item) => renderItem(item, "all"))
           )}
         </div>
       </div>

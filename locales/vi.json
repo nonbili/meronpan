@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Ngôn ngữ nguồn",
   "languagePicker.searchPlaceholder": "Tìm ngôn ngữ…",
   "languagePicker.empty": "Không có ngôn ngữ phù hợp",
+  "languagePicker.recent": "Gần đây",
+  "languagePicker.allLanguages": "Tất cả ngôn ngữ",
   "languagePicker.close": "Đóng",
   "problem.agent_not_found": "Công cụ đã chọn không khả dụng.",
   "problem.agent_auth": "Hãy đăng nhập vào công cụ đã chọn trong terminal trước.",

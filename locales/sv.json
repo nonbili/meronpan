@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "Källspråk",
   "languagePicker.searchPlaceholder": "Sök språk…",
   "languagePicker.empty": "Inga matchande språk",
+  "languagePicker.recent": "Senaste",
+  "languagePicker.allLanguages": "Alla språk",
   "languagePicker.close": "Stäng",
   "problem.agent_not_found": "Vald motor är inte tillgänglig.",
   "problem.agent_auth": "Logga in på den valda motorn i terminalen först.",

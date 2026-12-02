@@ -17,6 +17,7 @@ import {
 } from "./app";
 import { loadArgosOverview, resetArgosState } from "./argos";
 import { loadBergamotPairs, resetBergamotState } from "./bergamot";
+import { loadRecentLanguages, resetRecentLanguages } from "./recentLanguages";
 import {
   type BackendsResponse,
   backends$,
@@ -85,6 +86,7 @@ export async function initializeAppState(): Promise<void> {
   autoUpdateCheck$.set(prefs.autoUpdateCheck !== false);
   trayMonochrome$.set(prefs.trayMonochrome !== false);
   dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
+  loadRecentLanguages(prefs.recentSourceLanguages, prefs.recentTargetLanguages);
   void loadUpdateStatus();
 
   const fallbackTarget = tags.length > 0 ? defaultTargetLanguage(tags) : "en";
@@ -161,4 +163,5 @@ export function resetAppStateForTests(): void {
   resetMCPState();
   resetUpdateState();
   resetAppMetaState();
+  resetRecentLanguages();
 }

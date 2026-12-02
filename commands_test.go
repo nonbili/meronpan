@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -443,5 +444,38 @@ func TestTrayMonochromePrefDefaultsOnAndUpdatesTray(t *testing.T) {
 	}
 	if got := loadUIPrefs(dir).TrayMonochrome; got == nil || *got {
 		t.Fatalf("reloaded TrayMonochrome = %v, want false", got)
+	}
+}
+
+func TestPrefsRecentLanguagesPersistAndNormalize(t *testing.T) {
+	dir := t.TempDir()
+	app := NewApp()
+	app.stateDir = dir
+
+	if _, err := app.Invoke("prefs.set", map[string]any{
+		"recentSourceLanguages": []any{" en ", "", "EN", "de", 7},
+		"recentTargetLanguages": []any{"ja", "fr", "es", "de", "it", "nl", "ja"},
+	}); err != nil {
+		t.Fatalf("prefs.set: %v", err)
+	}
+	// A payload without the lists leaves them alone.
+	if _, err := app.Invoke("prefs.set", map[string]any{"theme": "dark"}); err != nil {
+		t.Fatalf("prefs.set: %v", err)
+	}
+
+	reloaded := loadUIPrefs(dir)
+	if got, want := reloaded.RecentSourceLanguages, []string{"en", "de"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("recentSourceLanguages = %v, want %v", got, want)
+	}
+	if got, want := reloaded.RecentTargetLanguages, []string{"ja", "fr", "es", "de", "it"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("recentTargetLanguages = %v, want %v", got, want)
+	}
+
+	// An empty list clears it.
+	if _, err := app.Invoke("prefs.set", map[string]any{"recentSourceLanguages": []any{}}); err != nil {
+		t.Fatalf("prefs.set: %v", err)
+	}
+	if got := loadUIPrefs(dir).RecentSourceLanguages; got != nil {
+		t.Fatalf("recentSourceLanguages = %v, want nil", got)
 	}
 }

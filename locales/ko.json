@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "원본 언어",
   "languagePicker.searchPlaceholder": "언어 검색…",
   "languagePicker.empty": "일치하는 언어 없음",
+  "languagePicker.recent": "최근 사용",
+  "languagePicker.allLanguages": "모든 언어",
   "languagePicker.close": "닫기",
   "problem.agent_not_found": "선택한 엔진을 사용할 수 없습니다.",
   "problem.agent_auth": "먼저 터미널에서 선택한 엔진에 로그인하세요.",

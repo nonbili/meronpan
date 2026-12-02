@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "اللغة المصدر",
   "languagePicker.searchPlaceholder": "البحث عن اللغات…",
   "languagePicker.empty": "لا توجد لغات مطابقة",
+  "languagePicker.recent": "المستخدمة مؤخرًا",
+  "languagePicker.allLanguages": "كل اللغات",
   "languagePicker.close": "إغلاق",
   "problem.agent_not_found": "المحرك المحدد غير متاح.",
   "problem.agent_auth": "سجّل الدخول إلى المحرك المحدد في الطرفية أولاً.",

@@ -53,6 +53,8 @@
   "languagePicker.sourceTitle": "翻訳元の言語",
   "languagePicker.searchPlaceholder": "言語を検索…",
   "languagePicker.empty": "一致する言語がありません",
+  "languagePicker.recent": "最近使用した言語",
+  "languagePicker.allLanguages": "すべての言語",
   "languagePicker.close": "閉じる",
   "problem.agent_not_found": "選択されたエンジンは利用できません。",
   "problem.agent_auth": "先にターミナルで選択したエンジンにサインインしてください。",

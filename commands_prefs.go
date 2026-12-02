@@ -72,6 +72,12 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		if v, ok := payload["dismissedUpdateVersion"].(string); ok {
 			next.DismissedUpdateVersion = strings.TrimSpace(v)
 		}
+		if v, ok := stringList(payload["recentSourceLanguages"]); ok {
+			next.RecentSourceLanguages = normalizeRecentLanguages(v)
+		}
+		if v, ok := stringList(payload["recentTargetLanguages"]); ok {
+			next.RecentTargetLanguages = normalizeRecentLanguages(v)
+		}
 		trayChanged := false
 		if v, ok := payload["trayMonochrome"].(bool); ok {
 			trayChanged = next.TrayMonochrome == nil || *next.TrayMonochrome != v
@@ -94,4 +100,20 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		return map[string]any{"ok": true}, nil
 	}
 	return nil, fmt.Errorf("unknown command %q", command)
+}
+
+// stringList reads a JSON array of strings from an IPC payload value,
+// skipping entries that are not strings.
+func stringList(raw any) ([]string, bool) {
+	items, ok := raw.([]any)
+	if !ok {
+		return nil, false
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if s, ok := item.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out, true
 }
