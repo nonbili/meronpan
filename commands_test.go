@@ -8,6 +8,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -93,8 +95,8 @@ func TestPrefsPersistAcrossRestart(t *testing.T) {
 	app.stateDir = dir
 
 	if _, err := app.Invoke("prefs.set", map[string]any{
-		"defaultEngine":  "claude",
-		"targetLanguage": "ja",
+		"defaultEngine": "claude",
+		"theme":         "dark",
 	}); err != nil {
 		t.Fatalf("prefs.set: %v", err)
 	}
@@ -107,8 +109,68 @@ func TestPrefsPersistAcrossRestart(t *testing.T) {
 		t.Fatalf("prefs.get: %v", err)
 	}
 	got := raw.(UIPrefs)
-	if got.DefaultEngine != "claude" || got.TargetLanguage != "ja" {
-		t.Fatalf("got prefs %+v, want claude/ja", got)
+	if got.DefaultEngine != "claude" || got.Theme != "dark" {
+		t.Fatalf("got prefs %+v, want claude/dark", got)
+	}
+}
+
+func TestPrefsTabsPersistAndMigrate(t *testing.T) {
+	// Legacy ui.json with only sourceLanguage/targetLanguage migrates to a single tab.
+	legacyDir := t.TempDir()
+	legacyJSON := `{"defaultEngine":"claude","sourceLanguage":"en","targetLanguage":"ja"}`
+	if err := os.WriteFile(filepath.Join(legacyDir, "ui.json"), []byte(legacyJSON), 0o600); err != nil {
+		t.Fatalf("write legacy ui.json: %v", err)
+	}
+	migrated := loadUIPrefs(legacyDir)
+	if len(migrated.Tabs) != 1 || migrated.ActiveTabID != "tab-1" {
+		t.Fatalf("unexpected migrated tabs: %+v active=%q", migrated.Tabs, migrated.ActiveTabID)
+	}
+	if migrated.Tabs[0].SourceLanguage != "en" || migrated.Tabs[0].TargetLanguage != "ja" {
+		t.Fatalf("unexpected migrated tab pair: %+v", migrated.Tabs[0])
+	}
+
+	// Saving multiple tabs and activeTabId persists across restarts.
+	dir := t.TempDir()
+	app := NewApp()
+	app.stateDir = dir
+
+	if _, err := app.Invoke("prefs.set", map[string]any{
+		"tabs": []map[string]any{
+			{
+				"id":             "t1",
+				"sourceLanguage": "",
+				"targetLanguage": "ja",
+				"sourceText":     "  hello\n",
+			},
+			{
+				"id":             "t2",
+				"sourceLanguage": "de",
+				"targetLanguage": "en",
+				"sourceText":     "Hallo",
+			},
+		},
+		"activeTabId": "t2",
+	}); err != nil {
+		t.Fatalf("prefs.set tabs: %v", err)
+	}
+
+	reloaded := loadUIPrefs(dir)
+	if len(reloaded.Tabs) != 2 || reloaded.ActiveTabID != "t2" {
+		t.Fatalf("got tabs=%+v active=%q", reloaded.Tabs, reloaded.ActiveTabID)
+	}
+	if reloaded.Tabs[0].SourceText != "  hello\n" || reloaded.Tabs[1].SourceLanguage != "de" || reloaded.Tabs[1].TargetLanguage != "en" {
+		t.Fatalf("unexpected reloaded tabs: %+v", reloaded.Tabs)
+	}
+
+	// Invalid activeTabId falls back to the first tab.
+	if _, err := app.Invoke("prefs.set", map[string]any{
+		"activeTabId": "missing",
+	}); err != nil {
+		t.Fatalf("prefs.set invalid activeTabId: %v", err)
+	}
+	reloaded = loadUIPrefs(dir)
+	if reloaded.ActiveTabID != "t1" {
+		t.Fatalf("ActiveTabID = %q, want t1", reloaded.ActiveTabID)
 	}
 }
 

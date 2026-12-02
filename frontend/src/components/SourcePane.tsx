@@ -8,10 +8,9 @@ import {
   selectedEngine$,
 } from "../states/engines";
 import {
+  activeTab$,
   clearSourceText,
   runTranslation,
-  sourceText$,
-  translating$,
   updateSourceText,
 } from "../states/translation";
 
@@ -21,8 +20,9 @@ interface SourcePaneProps {
 
 export function SourcePane({ textareaRef }: SourcePaneProps) {
   const { t } = useTranslation();
-  const sourceText = useValue(sourceText$);
-  const translating = useValue(translating$);
+  const activeTab = useValue(activeTab$);
+  const sourceText = activeTab.sourceText;
+  const translating = activeTab.translating;
   const backends = useValue(backends$);
   const selectedEngine = useValue(selectedEngine$);
 

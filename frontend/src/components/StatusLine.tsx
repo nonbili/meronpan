@@ -13,36 +13,31 @@ import { openSettings } from "../states/bootstrap";
 import { backends$, firstAvailableAgentBackend } from "../states/engines";
 import { mcpStatus$ } from "../states/mcp";
 import {
-  argosOffer$,
-  argosSetupPrompt$,
+  activeTab$,
   cancelTranslation,
   confirmArgosSetupAndTranslate,
   confirmDownloadAndTranslate,
   dismissArgosSetupPrompt,
   dismissDownloadPrompt,
-  downloadPrompt$,
   openArgosSetupPrompt,
   runTranslation,
   sourcePickerOpen$,
-  targetLanguage$,
-  translateProgress$,
-  translating$,
-  translationProblem$,
 } from "../states/translation";
 
 export function StatusLine() {
   const { t, locale } = useTranslation();
   const backends = useValue(backends$);
-  const targetTag = useValue(targetLanguage$);
-  const translating = useValue(translating$);
-  const translateProgress = useValue(translateProgress$);
-  const downloadPrompt = useValue(downloadPrompt$);
-  const problem = useValue(translationProblem$);
+  const activeTab = useValue(activeTab$);
+  const targetTag = activeTab.targetLanguage;
+  const translating = activeTab.translating;
+  const translateProgress = activeTab.translateProgress;
+  const downloadPrompt = activeTab.downloadPrompt;
+  const problem = activeTab.translationProblem;
   const status = useValue(mcpStatus$);
   const settingsOpen = useValue(settingsOpen$);
   const argosInstallProgress = useValue(argosInstallProgress$);
-  const argosOffer = useValue(argosOffer$);
-  const argosSetupPrompt = useValue(argosSetupPrompt$);
+  const argosOffer = activeTab.argosOffer;
+  const argosSetupPrompt = activeTab.argosSetupPrompt;
 
   const fallbackAgent = firstAvailableAgentBackend(backends);
   const targetName = displayLanguageName(targetTag, locale) || targetTag;

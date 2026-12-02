@@ -7,12 +7,10 @@ import {
   selectedEngine$,
 } from "../states/engines";
 import {
+  activeTab$,
   cancelTranslation,
   runTranslation,
   setSelectedEngine,
-  sourceText$,
-  translateProgress$,
-  translating$,
 } from "../states/translation";
 import { EngineMenu } from "./EngineMenu";
 
@@ -20,9 +18,10 @@ export function BottomBar() {
   const { t } = useTranslation();
   const backends = useValue(backends$);
   const selectedEngine = useValue(selectedEngine$);
-  const sourceText = useValue(sourceText$);
-  const translating = useValue(translating$);
-  const translateProgress = useValue(translateProgress$);
+  const activeTab = useValue(activeTab$);
+  const sourceText = activeTab.sourceText;
+  const translating = activeTab.translating;
+  const translateProgress = activeTab.translateProgress;
 
   const effectiveBackend = resolveEffectiveBackend(backends, selectedEngine);
   const isOnDevice = Boolean(effectiveBackend?.onDevice);
