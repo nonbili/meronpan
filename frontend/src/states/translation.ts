@@ -264,6 +264,21 @@ export function resetTranslationState(): void {
   activeTabId$.set(INITIAL_TAB_ID);
 }
 
+function disposeTabRuntime(tabId: string): void {
+  clearTabAutoTranslateTimer(tabId);
+  const rt = tabRuntimes.get(tabId);
+  if (!rt) return;
+  rt.runGeneration++;
+  const reqId = rt.activeRequestId;
+  rt.activeRequestId = null;
+  if (reqId) {
+    void invoke("translate.cancel", { requestId: reqId }).catch(
+      () => undefined,
+    );
+  }
+  tabRuntimes.delete(tabId);
+}
+
 export function addTab(): string {
   const current = getActiveTab();
   const next = createTab({
@@ -277,6 +292,42 @@ export function addTab(): string {
   activeTabId$.set(next.id);
   void persistTabsNow();
   return next.id;
+}
+
+export function duplicateTab(tabId: string): string | null {
+  const current = tabs$.peek();
+  const idx = current.findIndex((t) => t.id === tabId);
+  if (idx === -1) return null;
+  const source = current[idx];
+  const next = createTab({
+    sourceLanguage: source.sourceLanguage,
+    targetLanguage: source.targetLanguage,
+    sourceText: source.sourceText,
+  });
+  const updated = current.slice();
+  updated.splice(idx + 1, 0, next);
+  sourcePickerOpen$.set(false);
+  targetPickerOpen$.set(false);
+  tabs$.set(updated);
+  activeTabId$.set(next.id);
+  void persistTabsNow();
+  if (next.sourceText.trim() && isEffectiveOnDevice()) {
+    void runTranslation({ tabId: next.id });
+  }
+  return next.id;
+}
+
+export function moveTab(activeId: string, overId: string): void {
+  if (activeId === overId) return;
+  const current = tabs$.peek();
+  const from = current.findIndex((t) => t.id === activeId);
+  const to = current.findIndex((t) => t.id === overId);
+  if (from === -1 || to === -1) return;
+  const next = current.slice();
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  tabs$.set(next);
+  void persistTabsNow();
 }
 
 export function switchTab(tabId: string): void {
@@ -294,35 +345,49 @@ export function switchTabByIndex(index: number): void {
   switchTab(tabs[index].id);
 }
 
-export function closeTab(tabId: string): void {
+export function closeTabs(
+  tabIds: readonly string[],
+  fallbackActiveId?: string,
+): void {
   const current = tabs$.peek();
-  if (current.length <= 1) return;
-  const idx = current.findIndex((t) => t.id === tabId);
-  if (idx === -1) return;
+  if (current.length <= 1 || tabIds.length === 0) return;
 
-  clearTabAutoTranslateTimer(tabId);
-  const rt = tabRuntimes.get(tabId);
-  if (rt) {
-    rt.runGeneration++;
-    const reqId = rt.activeRequestId;
-    rt.activeRequestId = null;
-    if (reqId) {
-      void invoke("translate.cancel", { requestId: reqId }).catch(
-        () => undefined,
-      );
-    }
-    tabRuntimes.delete(tabId);
+  const toClose = new Set(tabIds);
+  let remaining = current.filter((t) => !toClose.has(t.id));
+  if (remaining.length === 0) {
+    const keepId =
+      fallbackActiveId && current.some((t) => t.id === fallbackActiveId)
+        ? fallbackActiveId
+        : current[0].id;
+    toClose.delete(keepId);
+    remaining = current.filter((t) => !toClose.has(t.id));
   }
 
-  const next = current.filter((t) => t.id !== tabId);
-  tabs$.set(next);
-  if (activeTabId$.peek() === tabId) {
+  const closed = current.filter((t) => toClose.has(t.id));
+  if (closed.length === 0) return;
+
+  for (const tab of closed) {
+    disposeTabRuntime(tab.id);
+  }
+
+  const prevActiveId = activeTabId$.peek();
+  tabs$.set(remaining);
+  if (toClose.has(prevActiveId)) {
     sourcePickerOpen$.set(false);
     targetPickerOpen$.set(false);
-    const nextIdx = Math.min(idx, next.length - 1);
-    activeTabId$.set(next[nextIdx].id);
+    if (fallbackActiveId && remaining.some((t) => t.id === fallbackActiveId)) {
+      activeTabId$.set(fallbackActiveId);
+    } else {
+      const prevIdx = current.findIndex((t) => t.id === prevActiveId);
+      const nextIdx = Math.min(Math.max(0, prevIdx), remaining.length - 1);
+      activeTabId$.set(remaining[nextIdx].id);
+    }
   }
   void persistTabsNow();
+}
+
+export function closeTab(tabId: string): void {
+  closeTabs([tabId]);
 }
 
 export function closeActiveTab(): void {
