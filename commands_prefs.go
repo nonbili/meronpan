@@ -13,6 +13,7 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 			"name":       "Meronpan",
 			"version":    appVersion(),
 			"background": a.startInBackground,
+			"mobile":     isMobilePlatform,
 			// macOS (template image) and Linux (symbolic icon) recolour a
 			// monochrome tray icon to suit the bar; Windows can't.
 			"trayMonochromeSupported": trayMonochromeSupported,
@@ -94,9 +95,7 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		return next, err
 
 	case "window.resized":
-		if a.windowTracker != nil {
-			a.windowTracker.sampleAndSaveDebounced()
-		}
+		a.onWindowResized()
 		return map[string]any{"ok": true}, nil
 	}
 	return nil, fmt.Errorf("unknown command %q", command)

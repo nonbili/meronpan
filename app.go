@@ -1,3 +1,5 @@
+//go:build !android && !ios
+
 package main
 
 import (
@@ -69,6 +71,14 @@ func cliFlagRequested(args []string, flags ...string) bool {
 
 func backgroundRequested(args []string) bool {
 	return cliFlagRequested(args, "--background")
+}
+
+const isMobilePlatform = false
+
+func (a *App) onWindowResized() {
+	if a.windowTracker != nil {
+		a.windowTracker.sampleAndSaveDebounced()
+	}
 }
 
 // App owns the Meronpan desktop lifecycle, localhost MCP service, GUI

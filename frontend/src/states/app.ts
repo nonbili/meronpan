@@ -12,6 +12,7 @@ export interface AppInfo {
   name: string;
   version: string;
   background: boolean;
+  mobile?: boolean;
   trayMonochromeSupported?: boolean;
 }
 
@@ -65,6 +66,9 @@ function bootstrapDocumentLanguage(): void {
 bootstrapDocumentLanguage();
 
 export const appInfo$ = observable<AppInfo | null>(null);
+export const isMobile$ = observable<boolean>(() =>
+  Boolean(appInfo$.get()?.mobile),
+);
 export const theme$ = observable<ThemeMode>("system");
 export const language$ = observable<SupportedI18nLanguage | null>(null);
 export const autoUpdateCheck$ = observable<boolean>(true);

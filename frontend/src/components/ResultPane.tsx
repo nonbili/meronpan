@@ -39,7 +39,16 @@ export function ResultPane() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Clipboard may be unavailable in headless environments.
+      const nativeCopy = (window as any).runtime?.ClipboardSetText;
+      if (typeof nativeCopy === "function") {
+        try {
+          await nativeCopy(result.text);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        } catch {
+          // Clipboard may be unavailable in headless environments.
+        }
+      }
     }
   };
 

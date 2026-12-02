@@ -1,3 +1,5 @@
+//go:build !android && !ios
+
 package main
 
 import (
@@ -18,12 +20,6 @@ type trayLabels struct {
 }
 
 var (
-	supportedUILanguages = map[string]struct{}{
-		"ar": {}, "de": {}, "el": {}, "en": {}, "es": {}, "et": {},
-		"fr": {}, "id": {}, "it": {}, "ja": {}, "ko": {}, "lv": {},
-		"nl": {}, "pl": {}, "pt": {}, "pt_BR": {}, "ru": {}, "sv": {},
-		"tr": {}, "uk": {}, "vi": {}, "zh_Hans": {}, "zh_Hant": {},
-	}
 	trayLabelsOnce sync.Once
 	trayLabelsMap  map[string]trayLabels
 )
@@ -55,19 +51,6 @@ func loadTrayLabelsMap() map[string]trayLabels {
 		}
 	})
 	return trayLabelsMap
-}
-
-// normalizeUILanguage returns the canonical supported locale code, or "" if
-// unset or unsupported.
-func normalizeUILanguage(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	if _, ok := supportedUILanguages[trimmed]; ok {
-		return trimmed
-	}
-	return ""
 }
 
 // resolveI18nLanguage maps a BCP-47 or POSIX locale string (e.g. "ja_JP.UTF-8",

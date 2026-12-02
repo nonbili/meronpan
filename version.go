@@ -1,9 +1,16 @@
 package main
 
 import (
+	"runtime"
 	"strconv"
 	"strings"
 )
+
+// updateUserAgent identifies Meronpan in requests to GitHub (update checks,
+// downloads and the changelog feed).
+func updateUserAgent() string {
+	return "Meronpan/" + appVersion() + " (" + runtime.GOOS + "; " + runtime.GOARCH + ")"
+}
 
 // compareVersions orders two dotted numeric versions ("0.1.12", "v0.2.0"),
 // returning -1, 0 or 1. A leading "v" is ignored, missing components count as

@@ -1,0 +1,74 @@
+//go:build android || ios
+
+package main
+
+import (
+	"context"
+	"embed"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/nonbili/meronpan/bergamot"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+func main() {
+	app := NewApp()
+
+	native := application.New(application.Options{
+		Name: "Meronpan",
+		Services: []application.Service{
+			application.NewService(&desktopService{app: app}),
+		},
+		Assets: application.AssetOptions{
+			Handler: func() http.Handler {
+				staticHandler := application.AssetFileServerFS(assets)
+				bgHandler := bergamot.AssetHandler(app.bergamotStore())
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if strings.HasPrefix(r.URL.Path, bergamot.AssetPrefix) {
+						bgHandler.ServeHTTP(w, r)
+						return
+					}
+					staticHandler.ServeHTTP(w, r)
+				})
+			}(),
+		},
+		OnShutdown: func() {
+			app.Shutdown()
+		},
+	})
+
+	native.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Meronpan",
+	})
+
+	app.bindRuntime(func(name string, data any) {
+		native.Event.Emit(name, data)
+	})
+	app.bindOpenExternal(func(rawURL string) {
+		application.Mobile.OpenURL(rawURL)
+	})
+
+	if err := native.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// desktopService keeps the same Wails service name as desktop so the frontend
+// Call.ByName("main.desktopService.Invoke", ...) bridge works unchanged.
+type desktopService struct {
+	app *App
+}
+
+func (s *desktopService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	s.app.Startup(ctx)
+	return nil
+}
+
+func (s *desktopService) Invoke(command string, payload map[string]any) (any, error) {
+	return s.app.Invoke(command, payload)
+}

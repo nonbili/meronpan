@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useValue } from "@legendapp/state/react";
 import { X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
-import { changelogOpen$, settingsOpen$ } from "../states/app";
+import { changelogOpen$, isMobile$, settingsOpen$ } from "../states/app";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import { ArgosSection } from "./settings/ArgosSection";
 import { ConnectedAppsSection } from "./settings/ConnectedAppsSection";
@@ -13,6 +13,7 @@ import { UpdateSection } from "./settings/UpdateSection";
 export function SettingsModal() {
   const { t } = useTranslation();
   const open = useValue(settingsOpen$);
+  const isMobile = useValue(isMobile$);
 
   useEffect(() => {
     if (!open) return;
@@ -56,12 +57,12 @@ export function SettingsModal() {
         </div>
 
         <div className="flex-1 divide-y divide-border overflow-y-auto px-5">
-          <EngineSection />
+          {!isMobile && <EngineSection />}
           <AppearanceSection />
           <OnDeviceLanguagesSection />
-          <ArgosSection />
-          <ConnectedAppsSection />
-          <UpdateSection />
+          {!isMobile && <ArgosSection />}
+          {!isMobile && <ConnectedAppsSection />}
+          {!isMobile && <UpdateSection />}
         </div>
       </div>
     </div>

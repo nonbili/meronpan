@@ -1,6 +1,7 @@
 import { useValue } from "@legendapp/state/react";
 import { Loader2, Lock, Settings } from "lucide-react";
 import { displayEngineName, useTranslation } from "../lib/i18n";
+import { isMobile$ } from "../states/app";
 import {
   backends$,
   resolveEffectiveBackend,
@@ -17,6 +18,7 @@ import { EngineMenu } from "./EngineMenu";
 
 export function BottomBar() {
   const { t } = useTranslation();
+  const isMobile = useValue(isMobile$);
   const backends = useValue(backends$);
   const selectedEngine = useValue(selectedEngine$);
   const activeTab = useValue(activeTab$);
@@ -44,28 +46,37 @@ export function BottomBar() {
   return (
     <footer className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-border bg-surface px-3">
       <div className="flex min-w-0 items-center gap-2">
-        <EngineMenu
-          backends={backends}
-          selectedEngine={selectedEngine}
-          onSelect={(id) => void setSelectedEngine(id)}
-          placement="top"
-        />
-        {effectiveBackend &&
-          (effectiveBackend.onDevice ? (
-            <span
-              title={t("translator.staysOnDevice")}
-              aria-label={t("translator.staysOnDevice")}
-              className="inline-flex items-center text-secondary/70"
-            >
-              <Lock size={12} />
-            </span>
-          ) : (
-            <span className="truncate text-xs text-secondary">
-              {t("translator.sentToEngine", {
-                engine: displayEngineName(effectiveBackend, t),
-              })}
-            </span>
-          ))}
+        {isMobile ? (
+          <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
+            <Lock size={12} />
+            <span>{t("translator.staysOnDevice")}</span>
+          </span>
+        ) : (
+          <>
+            <EngineMenu
+              backends={backends}
+              selectedEngine={selectedEngine}
+              onSelect={(id) => void setSelectedEngine(id)}
+              placement="top"
+            />
+            {effectiveBackend &&
+              (effectiveBackend.onDevice ? (
+                <span
+                  title={t("translator.staysOnDevice")}
+                  aria-label={t("translator.staysOnDevice")}
+                  className="inline-flex items-center text-secondary/70"
+                >
+                  <Lock size={12} />
+                </span>
+              ) : (
+                <span className="truncate text-xs text-secondary">
+                  {t("translator.sentToEngine", {
+                    engine: displayEngineName(effectiveBackend, t),
+                  })}
+                </span>
+              ))}
+          </>
+        )}
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -104,7 +115,7 @@ export function BottomBar() {
           aria-label={t("app.openSettings")}
           title={t("app.openSettings")}
           onClick={openSettings}
-          className="rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+          className="rounded-md p-2.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:p-1.5"
         >
           <Settings size={15} />
         </button>

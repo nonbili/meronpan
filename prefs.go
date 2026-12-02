@@ -60,6 +60,26 @@ func normalizeRecentLanguages(tags []string) []string {
 
 func boolPtr(v bool) *bool { return &v }
 
+var supportedUILanguages = map[string]struct{}{
+	"ar": {}, "de": {}, "el": {}, "en": {}, "es": {}, "et": {},
+	"fr": {}, "id": {}, "it": {}, "ja": {}, "ko": {}, "lv": {},
+	"nl": {}, "pl": {}, "pt": {}, "pt_BR": {}, "ru": {}, "sv": {},
+	"tr": {}, "uk": {}, "vi": {}, "zh_Hans": {}, "zh_Hant": {},
+}
+
+// normalizeUILanguage returns the canonical supported locale code, or "" if
+// unset or unsupported.
+func normalizeUILanguage(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if _, ok := supportedUILanguages[trimmed]; ok {
+		return trimmed
+	}
+	return ""
+}
+
 func normalizeTheme(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "light":

@@ -16,7 +16,7 @@ import { invoke, subscribeEvent } from "./lib/bridge";
 import { useTranslation } from "./lib/i18n";
 import { subscribeSystemTheme } from "./lib/theme";
 import type { UpdateStatus } from "./lib/update";
-import { autoUpdateCheck$, theme$ } from "./states/app";
+import { autoUpdateCheck$, isMobile$, theme$ } from "./states/app";
 import {
   handleArgosInstallProgressEvent,
   handleArgosPairProgressEvent,
@@ -59,6 +59,7 @@ export { resetAppStateForTests };
 
 export function App() {
   const { t } = useTranslation();
+  const isMobile = useValue(isMobile$);
   const autoUpdateCheck = useValue(autoUpdateCheck$);
   const languageTags = useValue(languageTags$);
   const activeTab = useValue(activeTab$);
@@ -135,7 +136,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!autoUpdateCheck) return;
+    if (!autoUpdateCheck || isMobile) return;
     const first = window.setTimeout(
       () => void runUpdateCheck(),
       UPDATE_FIRST_CHECK_DELAY_MS,
@@ -148,7 +149,7 @@ export function App() {
       window.clearTimeout(first);
       window.clearInterval(repeat);
     };
-  }, [autoUpdateCheck]);
+  }, [autoUpdateCheck, isMobile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -191,10 +192,10 @@ export function App() {
   }, []);
 
   return (
-    <div className="relative flex h-screen flex-col bg-surface text-primary">
+    <div className="relative flex h-dvh flex-col bg-surface text-primary">
       <TabBar />
       <LanguageBar />
-      <UpdateBanner />
+      {!isMobile && <UpdateBanner />}
       <StatusLine />
 
       <main className="grid flex-1 min-h-0 grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
@@ -232,7 +233,7 @@ export function App() {
 
       <SettingsModal />
       <ChangelogDialog />
-      <PairingDialog />
+      {!isMobile && <PairingDialog />}
     </div>
   );
 }

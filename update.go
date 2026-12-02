@@ -1,3 +1,5 @@
+//go:build !android && !ios
+
 package main
 
 import (
@@ -298,10 +300,6 @@ func (m *updateManifest) assetFor(goos, goarch, kind string) (updateAsset, bool)
 		return updateAsset{}, false
 	}
 	return asset, true
-}
-
-func updateUserAgent() string {
-	return "Meronpan/" + appVersion() + " (" + runtime.GOOS + "; " + runtime.GOARCH + ")"
 }
 
 // ------------------------------------------------------------------ Download

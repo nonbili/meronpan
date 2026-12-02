@@ -14,3 +14,12 @@ wails_windows_*.syso
 /.claude/
 /AGENTS.md
 /CLAUDE.md
+/.task/
+/build/android/.gradle/
+/build/android/build/
+/build/android/app/build/
+/build/android/app/src/main/jniLibs/
+/build/android/local.properties
+/build/android/overlay.json
+/build/android/gen/
+/build/ios/xcode/

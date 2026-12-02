@@ -1,0 +1,373 @@
+//go:build android || ios
+
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/nonbili/meronpan/bergamot"
+	"github.com/nonbili/meronpan/protocol"
+	"github.com/nonbili/meronpan/server"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed wails.json
+var wailsConfigJSON []byte
+
+const (
+	isMobilePlatform        = true
+	trayMonochromeSupported = false
+)
+
+var (
+	appVersionOnce  sync.Once
+	appVersionValue string
+)
+
+func appVersion() string {
+	appVersionOnce.Do(func() {
+		var cfg struct {
+			Info struct {
+				ProductVersion string `json:"productVersion"`
+			} `json:"info"`
+		}
+		if err := json.Unmarshal(wailsConfigJSON, &cfg); err == nil {
+			appVersionValue = strings.TrimSpace(cfg.Info.ProductVersion)
+		}
+	})
+	return appVersionValue
+}
+
+func appStateDir() string {
+	if base := strings.TrimSpace(application.Mobile.StoragePath()); base != "" {
+		dir := filepath.Join(base, "meronpan")
+		if err := os.MkdirAll(dir, 0o700); err == nil {
+			return dir
+		}
+		log.Printf("mobile: failed to create state dir %q: using storage root", dir)
+		return base
+	}
+	if dir, err := os.UserConfigDir(); err == nil && dir != "" {
+		return filepath.Join(dir, "meronpan")
+	}
+	return filepath.Join(os.TempDir(), "meronpan")
+}
+
+// mobileDriver exposes only the on-device Bergamot engine as a server.Driver.
+type mobileDriver struct {
+	bergamot *bergamot.Engine
+}
+
+func (d *mobileDriver) Backends(_ context.Context) []protocol.BackendInfo {
+	return []protocol.BackendInfo{
+		{
+			ID:        bergamot.BackendID,
+			Name:      bergamot.BackendName,
+			Available: d.bergamot != nil && d.bergamot.Available(),
+			OnDevice:  true,
+		},
+	}
+}
+
+func (d *mobileDriver) ActiveBackend(_ context.Context, requested string) *protocol.BackendRef {
+	req := strings.TrimSpace(requested)
+	if req != "" && req != bergamot.BackendID {
+		return nil
+	}
+	if d.bergamot != nil && d.bergamot.Available() {
+		return &protocol.BackendRef{
+			ID:       bergamot.BackendID,
+			Name:     bergamot.BackendName,
+			OnDevice: true,
+		}
+	}
+	return nil
+}
+
+func (d *mobileDriver) Translate(ctx context.Context, req server.TranslateRequest, onProgress server.ProgressFunc) (server.TranslateResult, error) {
+	if d.ActiveBackend(ctx, req.Backend) == nil {
+		return server.TranslateResult{}, &server.ProblemError{Problem: protocol.ProblemAgentNotFound}
+	}
+	return d.bergamot.Translate(ctx, req, onProgress)
+}
+
+func (d *mobileDriver) Close() error {
+	if d.bergamot != nil {
+		return d.bergamot.Close()
+	}
+	return nil
+}
+
+// App owns the Meronpan mobile lifecycle, on-device Bergamot engine,
+// in-memory translation bridge, and command dispatch.
+type App struct {
+	ctx               context.Context
+	startInBackground bool
+
+	mu        sync.RWMutex
+	emitFn    func(name string, data any)
+	openURLFn func(url string)
+	stateDir  string
+	prefs     UIPrefs
+
+	driver   server.Driver
+	bergamot *bergamot.Engine
+
+	localMu         sync.Mutex
+	localServerSess *mcp.ServerSession
+	localClientSess *mcp.ClientSession
+
+	inFlightMu sync.Mutex
+	inFlight   map[string]context.CancelFunc
+}
+
+func NewApp() *App {
+	dir := appStateDir()
+	log.Printf("meronpan mobile: stateDir=%s", dir)
+	store := bergamot.NewStore(bergamot.StoreOptions{StateDir: dir})
+	return &App{
+		stateDir: dir,
+		prefs:    loadUIPrefs(dir),
+		bergamot: bergamot.NewEngine(bergamot.EngineOptions{Store: store}),
+		inFlight: make(map[string]context.CancelFunc),
+	}
+}
+
+func (a *App) bergamotStore() *bergamot.Store {
+	a.mu.RLock()
+	bg := a.bergamot
+	a.mu.RUnlock()
+	if bg == nil {
+		return nil
+	}
+	return bg.Store()
+}
+
+func (a *App) bindRuntime(emit func(name string, data any)) {
+	a.mu.Lock()
+	a.emitFn = emit
+	bg := a.bergamot
+	a.mu.Unlock()
+	if bg != nil {
+		bg.SetEmit(a.emit)
+	}
+}
+
+func (a *App) emit(name string, data any) {
+	a.mu.RLock()
+	fn := a.emitFn
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(name, data)
+	}
+}
+
+func (a *App) bindOpenExternal(fn func(url string)) {
+	a.mu.Lock()
+	a.openURLFn = fn
+	a.mu.Unlock()
+}
+
+func (a *App) openExternal(rawURL string) {
+	a.mu.RLock()
+	fn := a.openURLFn
+	a.mu.RUnlock()
+	if fn != nil {
+		fn(rawURL)
+	}
+}
+
+func (a *App) updateTrayLanguage(string) {}
+func (a *App) updateTrayIcon(bool)       {}
+func (a *App) onWindowResized()          {}
+
+func (a *App) baseContext() context.Context {
+	if a.ctx != nil {
+		return a.ctx
+	}
+	return context.Background()
+}
+
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	a.mu.Lock()
+	a.prefs = loadUIPrefs(a.stateDir)
+	if a.bergamot == nil {
+		store := bergamot.NewStore(bergamot.StoreOptions{StateDir: a.stateDir})
+		a.bergamot = bergamot.NewEngine(bergamot.EngineOptions{
+			Store: store,
+			Emit:  a.emit,
+		})
+	} else {
+		a.bergamot.SetEmit(a.emit)
+	}
+	if a.driver == nil {
+		a.driver = &mobileDriver{bergamot: a.bergamot}
+	}
+	a.mu.Unlock()
+}
+
+func (a *App) Shutdown() {
+	a.inFlightMu.Lock()
+	for id, cancel := range a.inFlight {
+		cancel()
+		delete(a.inFlight, id)
+	}
+	a.inFlightMu.Unlock()
+
+	a.localMu.Lock()
+	clientSess := a.localClientSess
+	serverSess := a.localServerSess
+	a.localClientSess = nil
+	a.localServerSess = nil
+	a.localMu.Unlock()
+
+	if clientSess != nil {
+		_ = clientSess.Close()
+	}
+	if serverSess != nil {
+		_ = serverSess.Close()
+	}
+
+	a.mu.Lock()
+	drv := a.driver
+	a.driver = nil
+	a.mu.Unlock()
+
+	if drv != nil {
+		_ = drv.Close()
+	}
+}
+
+func (a *App) ensureLocalMCPClient(ctx context.Context) (*mcp.ClientSession, error) {
+	a.localMu.Lock()
+	defer a.localMu.Unlock()
+	if a.localClientSess != nil {
+		return a.localClientSess, nil
+	}
+
+	a.mu.RLock()
+	drv := a.driver
+	stateDir := a.stateDir
+	a.mu.RUnlock()
+	if drv == nil {
+		return nil, errors.New("translation driver not initialized")
+	}
+
+	srv := server.NewServer(server.Options{
+		StateDir: stateDir,
+		Driver:   drv,
+		Version:  appVersion(),
+	})
+	srvT, cliT := mcp.NewInMemoryTransports()
+	srvSess, err := srv.Connect(context.Background(), srvT, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	client := mcp.NewClient(&mcp.Implementation{
+		Name:    "meronpan-mobile",
+		Version: appVersion(),
+	}, &mcp.ClientOptions{
+		ProgressNotificationHandler: func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
+			if req == nil || req.Params == nil {
+				return
+			}
+			reqID, _ := req.Params.ProgressToken.(string)
+			if reqID == "" {
+				return
+			}
+			a.emit("translate.progress", map[string]any{
+				"requestId": reqID,
+				"progress":  req.Params.Progress,
+				"total":     req.Params.Total,
+			})
+		},
+	})
+	cliSess, err := client.Connect(ctx, cliT, nil)
+	if err != nil {
+		_ = srvSess.Close()
+		return nil, err
+	}
+	a.localServerSess = srvSess
+	a.localClientSess = cliSess
+	return cliSess, nil
+}
+
+func callLocalTool[Out any](ctx context.Context, session *mcp.ClientSession, name string, args any, progressToken string) (Out, error) {
+	var zero Out
+	params := &mcp.CallToolParams{
+		Name:      name,
+		Arguments: args,
+	}
+	if progressToken != "" {
+		params.SetProgressToken(progressToken)
+	}
+	res, err := session.CallTool(ctx, params)
+	if err != nil {
+		return zero, err
+	}
+	if res.IsError {
+		if len(res.Content) > 0 {
+			if tc, ok := res.Content[0].(*mcp.TextContent); ok && tc.Text != "" {
+				return zero, errors.New(tc.Text)
+			}
+		}
+		return zero, fmt.Errorf("tool %s returned error", name)
+	}
+	if res.StructuredContent != nil {
+		raw, err := json.Marshal(res.StructuredContent)
+		if err != nil {
+			return zero, err
+		}
+		if err := json.Unmarshal(raw, &zero); err != nil {
+			return zero, err
+		}
+		return zero, nil
+	}
+	if len(res.Content) > 0 {
+		if tc, ok := res.Content[0].(*mcp.TextContent); ok {
+			if err := json.Unmarshal([]byte(tc.Text), &zero); err != nil {
+				return zero, err
+			}
+			return zero, nil
+		}
+	}
+	return zero, fmt.Errorf("tool %s returned empty content", name)
+}
+
+// Invoke dispatches frontend IPC commands by domain prefix.
+func (a *App) Invoke(command string, payload map[string]any) (any, error) {
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	switch {
+	case command == "app.info" || command == "app.setLanguage" || command == "app.openExternal" || command == "window.resized" || strings.HasPrefix(command, "prefs."):
+		return a.handlePrefsCommand(command, payload)
+	case strings.HasPrefix(command, "translate."):
+		return a.handleTranslateCommand(command, payload)
+	case strings.HasPrefix(command, "bergamot."):
+		return a.handleBergamotCommand(command, payload)
+	case command == "mcp.status":
+		return map[string]any{"running": false, "port": 0, "url": "", "clients": []any{}}, nil
+	case command == "pairing.pending":
+		return []any{}, nil
+	case command == "argos.overview":
+		return map[string]any{"runtimeInstalled": false, "pairs": []any{}}, nil
+	case command == "update.status":
+		return map[string]any{"state": "disabled", "currentVersion": appVersion()}, nil
+	case strings.HasPrefix(command, "update.") || strings.HasPrefix(command, "mcp.") || strings.HasPrefix(command, "pairing.") || strings.HasPrefix(command, "argos."):
+		return nil, fmt.Errorf("command %q is not supported on mobile", command)
+	}
+	return nil, fmt.Errorf("unknown command %q", command)
+}

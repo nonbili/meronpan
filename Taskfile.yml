@@ -1,5 +1,19 @@
 version: '3'
 
+includes:
+  android:
+    taskfile: ./build/android/Taskfile.yml
+    vars:
+      APP_NAME: meronpan
+      APP_ID: jp.nonbili.meronpan
+      BIN_DIR: build/bin
+  ios:
+    taskfile: ./build/ios/Taskfile.yml
+    vars:
+      APP_NAME: meronpan
+      BUNDLE_ID: jp.nonbili.meronpan
+      BIN_DIR: build/bin
+
 tasks:
   # Meron's own `wails3 dev` uses Vite's default port 9245, so meronpan's dev
   # server runs on 9246 and both apps can be developed side by side. wails3 dev

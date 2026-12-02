@@ -87,7 +87,10 @@ export async function initializeAppState(): Promise<void> {
   trayMonochrome$.set(prefs.trayMonochrome !== false);
   dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
   loadRecentLanguages(prefs.recentSourceLanguages, prefs.recentTargetLanguages);
-  void loadUpdateStatus();
+  const mobile = Boolean(appInfo$.peek()?.mobile);
+  if (!mobile) {
+    void loadUpdateStatus();
+  }
 
   const fallbackTarget = tags.length > 0 ? defaultTargetLanguage(tags) : "en";
   const normalizeTarget = (raw?: string): string => {
@@ -151,7 +154,9 @@ export async function initializeAppState(): Promise<void> {
 export function openSettings(): void {
   void refreshBackends();
   void loadBergamotPairs();
-  void loadArgosOverview();
+  if (!appInfo$.peek()?.mobile) {
+    void loadArgosOverview();
+  }
   settingsOpen$.set(true);
 }
 
