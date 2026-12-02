@@ -1,0 +1,460 @@
+diff --git a/3rd_party/extract-lex b/3rd_party/extract-lex
+--- a/3rd_party/extract-lex
++++ b/3rd_party/extract-lex
+@@ -1 +1 @@
+-Subproject commit 42fa605b53f32eaf6c6e0b5677255c21c91b3d49
++Subproject commit 42fa605b53f32eaf6c6e0b5677255c21c91b3d49-dirty
+diff --git a/3rd_party/fast_align b/3rd_party/fast_align
+--- a/3rd_party/fast_align
++++ b/3rd_party/fast_align
+@@ -1 +1 @@
+-Subproject commit cab1e9aac8d3bb02ff5ae58218d8d225a039fa11
++Subproject commit cab1e9aac8d3bb02ff5ae58218d8d225a039fa11-dirty
+diff --git a/3rd_party/kenlm b/3rd_party/kenlm
+index bbf4fc5..4cb443e 160000
+--- a/3rd_party/kenlm
++++ b/3rd_party/kenlm
+@@ -1 +1 @@
+-Subproject commit bbf4fc511266c5d4515047055d7bdec659a6e158
++Subproject commit 4cb443e60b7bf2c0ddf3c745378f76cb59e254e5-dirty
+diff --git a/3rd_party/marian-dev b/3rd_party/marian-dev
+index e8a1a25..c9f287d 160000
+--- a/3rd_party/marian-dev
++++ b/3rd_party/marian-dev
+@@ -1 +1 @@
+-Subproject commit e8a1a2530fb84cbff7383302ebca393e5875c441
++Subproject commit c9f287db75b4ed27979717ff0cf543000e2e5b2e-dirty
+diff --git a/3rd_party/preprocess b/3rd_party/preprocess
+index 6430731..aeae809 160000
+--- a/3rd_party/preprocess
++++ b/3rd_party/preprocess
+@@ -1 +1 @@
+-Subproject commit 64307314b4d5a9a0bd529b5c1036b0710d995eec
++Subproject commit aeae809938fd2f5fab1b3f87757e26f9558a3e92-dirty
+diff --git a/inference/3rd_party/emsdk b/inference/3rd_party/emsdk
+index 2346baa..f559de0 160000
+--- a/inference/3rd_party/emsdk
++++ b/inference/3rd_party/emsdk
+@@ -1 +1 @@
+-Subproject commit 2346baa7bb44a4a0571cc75f1986ab9aaa35aa03
++Subproject commit f559de0f48344b1b192db65556a227e92248eb57-dirty
+diff --git a/inference/marian-fork/CMakeLists.txt b/inference/marian-fork/CMakeLists.txt
+index e22af91..87d65d5 100644
+--- a/inference/marian-fork/CMakeLists.txt
++++ b/inference/marian-fork/CMakeLists.txt
+@@ -195,8 +195,10 @@ include(GetVersionFromFile)
+ message(STATUS "Project name: ${PROJECT_NAME}")
+ message(STATUS "Project version: ${PROJECT_VERSION_STRING_FULL}")
+ 
+-execute_process(COMMAND git submodule update --init --recursive --no-fetch
+-                WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
++if(GIT_SUBMODULE)
++  execute_process(COMMAND git submodule update --init --recursive --no-fetch
++                  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
++endif()
+ 
+ # Note that with CMake MSVC build, the option CMAKE_BUILD_TYPE is automatically derived from the key
+ # 'configurationType' in CMakeSettings.json configurations
+@@ -364,7 +366,11 @@ else(MSVC)
+                                               --post-js ${CMAKE_SOURCE_DIR}/wasm/post-module.js \
+                                               --shell-file ${CMAKE_SOURCE_DIR}/wasm/custom_shell.html")
+   else(COMPILE_WASM)
+-    set(CMAKE_CXX_FLAGS                 "-std=c++11 -pthread ${CMAKE_GCC_FLAGS} -fPIC ${DISABLE_GLOBALLY} -march=${BUILD_ARCH} ${INTRINSICS} ${BUILD_WIDTH}")
++    set(MARIAN_MARCH_FLAG "")
++    if(BUILD_ARCH AND NOT APPLE)
++      set(MARIAN_MARCH_FLAG "-march=${BUILD_ARCH}")
++    endif()
++    set(CMAKE_CXX_FLAGS                 "${CMAKE_CXX_FLAGS} -std=c++17 -pthread ${CMAKE_GCC_FLAGS} -fPIC -ffp-contract=off ${DISABLE_GLOBALLY} ${MARIAN_MARCH_FLAG} ${INTRINSICS} ${BUILD_WIDTH}")
+     set(CMAKE_CXX_FLAGS_RELEASE         "-O3 ${BUILD_WIDTH} -funroll-loops")
+     set(CMAKE_CXX_FLAGS_DEBUG           "-O0 -g ${CMAKE_RDYNAMIC_FLAG}")
+     set(CMAKE_CXX_FLAGS_SLIM            "-O3 ${BUILD_WIDTH} -funroll-loops -DNDEBUG")
+@@ -374,7 +380,7 @@ else(MSVC)
+     set(CMAKE_CXX_FLAGS_PROFUSE         "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -fprofile-use -fprofile-correction")
+ 
+     # these need to be set separately
+-    set(CMAKE_C_FLAGS                 "-pthread ${CMAKE_GCC_FLAGS} -fPIC ${DISABLE_GLOBALLY} -march=${BUILD_ARCH} ${INTRINSICS}")
++    set(CMAKE_C_FLAGS                 "${CMAKE_C_FLAGS} -pthread ${CMAKE_GCC_FLAGS} -fPIC ${DISABLE_GLOBALLY} ${MARIAN_MARCH_FLAG} ${INTRINSICS}")
+     set(CMAKE_C_FLAGS_RELEASE         "-O3 ${BUILD_WIDTH} -funroll-loops")
+     set(CMAKE_C_FLAGS_DEBUG           "-O0 -g ${CMAKE_RDYNAMIC_FLAG}")
+     set(CMAKE_C_FLAGS_SLIM            "-O3 ${BUILD_WIDTH} -funroll-loops -DNDEBUG")
+@@ -399,7 +405,7 @@ endif()
+ if(USE_SENTENCEPIECE)
+   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DUSE_SENTENCEPIECE -D_USE_INTERNAL_STRING_VIEW")
+   LIST(APPEND CUDA_NVCC_FLAGS -DUSE_SENTENCEPIECE; )
+-  set(EXT_LIBS ${EXT_LIBS} sentencepiece sentencepiece_train)
++  set(EXT_LIBS ${EXT_LIBS} sentencepiece)
+ endif()
+ 
+ if(USE_ONNX)
+diff --git a/inference/marian-fork/cmake/TargetArch.cmake b/inference/marian-fork/cmake/TargetArch.cmake
+index f653e3e..065fb98 100644
+--- a/inference/marian-fork/cmake/TargetArch.cmake
++++ b/inference/marian-fork/cmake/TargetArch.cmake
+@@ -81,6 +81,8 @@ function(target_architecture output_var)
+                 set(osx_arch_x86_64 TRUE)
+             elseif("${osx_arch}" STREQUAL "ppc64" AND ppc_support)
+                 set(osx_arch_ppc64 TRUE)
++            elseif("${osx_arch}" STREQUAL "arm64")
++                set(osx_arch_arm64 TRUE)
+             else()
+                 message(FATAL_ERROR "Invalid OS X arch name: ${osx_arch}")
+             endif()
+@@ -102,6 +104,10 @@ function(target_architecture output_var)
+         if(osx_arch_ppc64)
+             list(APPEND ARCH ppc64)
+         endif()
++
++        if(osx_arch_arm64)
++            list(APPEND ARCH arm64)
++        endif()
+     else()
+         file(WRITE "${CMAKE_BINARY_DIR}/arch.c" "${archdetect_c_code}")
+ 
+diff --git a/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp b/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp
+index 3ce38a2..78e3fe0 100644
+--- a/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp
++++ b/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp
+@@ -199,7 +199,7 @@ static void CollectCallStack(size_t skipLevels, bool makeFunctionNamesStandOut,
+ 
+ #else // Linux
+ 
+-    unsigned int MAX_NUM_FRAMES = 1024;
++    constexpr unsigned int MAX_NUM_FRAMES = 1024;
+     void* backtraceAddresses[MAX_NUM_FRAMES];
+     unsigned int numFrames = backtrace(backtraceAddresses, MAX_NUM_FRAMES);
+     char** symbolList = backtrace_symbols(backtraceAddresses, numFrames);
+@@ -232,7 +232,7 @@ static void CollectCallStack(size_t skipLevels, bool makeFunctionNamesStandOut,
+ 
+             // Mangled name is now in [beginName, beginOffset) and caller offset in [beginOffset, beginAddress).
+             int status = 0;
+-            unsigned int MAX_FUNCNAME_SIZE = 4096;
++            constexpr unsigned int MAX_FUNCNAME_SIZE = 4096;
+             size_t funcNameSize = MAX_FUNCNAME_SIZE;
+             char funcName[MAX_FUNCNAME_SIZE]; // working buffer
+             const char* ret = abi::__cxa_demangle(beginName, funcName, &funcNameSize, &status);
+diff --git a/inference/marian-fork/src/3rd_party/fbgemm b/inference/marian-fork/src/3rd_party/fbgemm
+index 0e33146..be8a764 160000
+--- a/inference/marian-fork/src/3rd_party/fbgemm
++++ b/inference/marian-fork/src/3rd_party/fbgemm
+@@ -1 +1 @@
+-Subproject commit 0e33146d3e7f070c7de9494efef49147a9d20558
++Subproject commit be8a7641ef6a9c61ed86214f8cea378cbb3339ea-dirty
+diff --git a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp b/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
+index e13d5ce..fa40800 100644
+--- a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
++++ b/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
+@@ -3172,7 +3172,11 @@ Path Path::global_programs_dir()
+ ///
+ std::vector<Path> Path::glob(const std::string& pattern, int flags /* = 0 */)
+ {
+-#if defined(_PATHIE_UNIX)
++#if defined(__ANDROID__) && (__ANDROID_API__ < 28)
++  (void)pattern;
++  (void)flags;
++  return std::vector<Path>();
++#elif defined(_PATHIE_UNIX)
+   std::string nstr = utf8_to_filename(pattern);
+   glob_t globinfo;
+   int result = ::glob(nstr.c_str(), flags, NULL, &globinfo);
+diff --git a/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp b/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
+index d8e567e..ed79417 100644
+--- a/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
++++ b/inference/marian-fork/src/3rd_party/pathie-cpp/src/pathie.cpp
+@@ -111,6 +111,11 @@ std::wstring Pathie::utf8_to_utf16(std::string str)
+  */
+ std::string Pathie::convert_encodings(const char* from_encoding, const char* to_encoding, const std::string& string)
+ {
++#if defined(__ANDROID__) && (__ANDROID_API__ < 28)
++  (void)from_encoding;
++  (void)to_encoding;
++  return string;
++#else
+   size_t input_length = string.length();
+ 
+   // We need a C string working copy that isn’t const
+@@ -173,6 +178,7 @@ std::string Pathie::convert_encodings(const char* from_encoding, const char* to_
+   free(outbuf);
+ 
+   return result;
++#endif
+ }
+ 
+ /**
+@@ -182,7 +188,7 @@ std::string Pathie::utf8_to_filename(const std::string& utf8)
+ {
+   bool fs_encoding_is_utf8 = false;
+   char* fsencoding = NULL;
+-#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
++#if defined(__APPLE__) || defined(__ANDROID__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
+   fs_encoding_is_utf8 = true;
+ #else
+   fsencoding = nl_langinfo(CODESET);
+@@ -206,7 +212,7 @@ std::string Pathie::filename_to_utf8(const std::string& native_filename)
+ {
+   bool fs_encoding_is_utf8 = false;
+   char* fsencoding = NULL;
+-#if defined(__APPLE__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
++#if defined(__APPLE__) || defined(__ANDROID__) || defined(PATHIE_ASSUME_UTF8_ON_UNIX)
+   fs_encoding_is_utf8 = true;
+ #else
+   fsencoding = nl_langinfo(CODESET);
+diff --git a/inference/marian-fork/src/3rd_party/zlib/zutil.h b/inference/marian-fork/src/3rd_party/zlib/zutil.h
+index b079ea6..eada78b 100644
+--- a/inference/marian-fork/src/3rd_party/zlib/zutil.h
++++ b/inference/marian-fork/src/3rd_party/zlib/zutil.h
+@@ -130,7 +130,7 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
+ #  endif
+ #endif
+ 
+-#if defined(MACOS) || defined(TARGET_OS_MAC)
++#if (defined(MACOS) || defined(TARGET_OS_MAC)) && !defined(__APPLE__)
+ #  define OS_CODE  7
+ #  ifndef Z_SOLO
+ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
+diff --git a/inference/marian-fork/src/3rd_party/zstr/strict_fstream.hpp b/inference/marian-fork/src/3rd_party/zstr/strict_fstream.hpp
+index 7b11739..e761286 100644
+--- a/inference/marian-fork/src/3rd_party/zstr/strict_fstream.hpp
++++ b/inference/marian-fork/src/3rd_party/zstr/strict_fstream.hpp
+@@ -27,7 +27,7 @@ static std::string strerror()
+     {
+         buff = "Unknown error";
+     }
+-#elif (_POSIX_C_SOURCE >= 200112L || _XOPEN_SOURCE >= 600 || __APPLE__) && ! _GNU_SOURCE
++#elif defined(__ANDROID__) || ((_POSIX_C_SOURCE >= 200112L || _XOPEN_SOURCE >= 600 || __APPLE__) && ! _GNU_SOURCE)
+ // XSI-compliant strerror_r()
+     if (strerror_r(errno, &buff[0], buff.size()) != 0)
+     {
+diff --git a/inference/marian-fork/src/common/binary.cpp b/inference/marian-fork/src/common/binary.cpp
+index 02d105c..02df8b8 100644
+--- a/inference/marian-fork/src/common/binary.cpp
++++ b/inference/marian-fork/src/common/binary.cpp
+@@ -74,19 +74,24 @@ void loadItems(const void* current, std::vector<io::Item>& items, bool mapped) {
+   totalBytesLoaded += offset;  // Account for offset bytes
+ 
+   for(int i = 0; i < numHeaders; ++i) {
+-    //if(items[i].mapped && !isIntgemm(items[i].type)) { // memory-mapped, hence only set pointer. At the moment it intgemm matrices can't be used without processing
+-    //  items[i].ptr = get<char>(current, headers[i].dataLength);
+-    //} else { // reading into item data
+-    items[i].mapped = false;  // Completely disable MMAP support for any models. We do not use it in bergamot and we hijack this codepath for binary model loading.
+-                              // If this is not set, we trigger node_initializers.cpp:186. This one just assigns the memory ptr to the tensor if set to true, but at the moment
+-                              // We are preparing some things on demand (the bottom portion of this code). Once we stop doing that, we can use the full mmap codepath
+-                              // Also when using the full mmap codepath, we need to uncomment expression_graph.h:582
++    const char* ptr = get<char>(current, headers[i].dataLength);
++
++#ifdef ARM
++    // On ARM (ruy), intgemm8 weights in .intgemm.alphas.bin are already in the
++    // exact byte layout expected by ruy (transposed int8 + trailing float quantMult),
++    // so non-Wemb intgemm8 tensors can be used directly from a read-only mmap.
++    if(items[i].mapped && matchType<intgemm8>(items[i].type) &&
++       items[i].name.find("Wemb") == std::string::npos) {
++      items[i].ptr = ptr;
++      continue;
++    }
++#endif
++    items[i].mapped = false;
+ 
+     auto resize = [&](uint64_t len) {
+       items[i].bytes->resize(len);
+       totalBytesLoaded += len;
+     };
+-    const char* ptr = get<char>(current, headers[i].dataLength);
+ 
+     if(matchType<intgemm8>(items[i].type)) {
+       if(items[i].name.find("Wemb") != std::string::npos) {  // Since Wemb need to be dequantised,
+diff --git a/inference/marian-fork/src/data/sentencepiece_vocab.cpp b/inference/marian-fork/src/data/sentencepiece_vocab.cpp
+index d406a58..70946d2 100644
+--- a/inference/marian-fork/src/data/sentencepiece_vocab.cpp
++++ b/inference/marian-fork/src/data/sentencepiece_vocab.cpp
+@@ -172,10 +172,7 @@ public:
+       << " " << options_->get<std::string>("sentencepiece-options"); // these are SentencePiece command line options
+ 
+     // Train the SentencePiece model
+-    const auto status = sentencepiece::SentencePieceTrainer::Train(command.str());
+-    ABORT_IF(!status.ok(),
+-             "SentencePiece vocabulary error: {}",
+-             status.ToString());
++    ABORT("SentencePiece training is disabled in inference-only builds");
+ 
+     LOG(info, "[SentencePiece] Removing {}", vocabPath + ".vocab");
+     ABORT_IF(remove((vocabPath + ".vocab").c_str()) != 0,
+diff --git a/inference/marian-fork/src/graph/expression_graph.h b/inference/marian-fork/src/graph/expression_graph.h
+index 305f639..406943c 100644
+--- a/inference/marian-fork/src/graph/expression_graph.h
++++ b/inference/marian-fork/src/graph/expression_graph.h
+@@ -512,6 +512,15 @@ public:
+       if(pName.substr(0, 8) == "special:")
+         continue;
+ 
++      if(item.mapped && backend_->getDeviceId().type == DeviceType::cpu && inferenceOnly_) {
++        auto it1 = paramsByElementType_.find(item.type);
++        if(it1 == paramsByElementType_.end()) {
++          auto params = New<MappedParameters>(item.type);
++          params->init(backend_);
++          paramsByElementType_.insert({item.type, params});
++        }
++      }
++
+       // if during loading the loaded type is of the same type class as the default element type, allow conversion;
+       // otherwise keep the loaded type. This is used when e.g. loading a float32 model as a float16 model as both
+       // have type class TypeClass::float_type.
+diff --git a/inference/marian-fork/src/tensors/allocator.h b/inference/marian-fork/src/tensors/allocator.h
+index 9dc44f5..bb54ddf 100644
+--- a/inference/marian-fork/src/tensors/allocator.h
++++ b/inference/marian-fork/src/tensors/allocator.h
+@@ -82,7 +82,7 @@ class Allocator {
+ private:
+   Ptr<Device> device_;
+   size_t available_{0};
+-  size_t step_{128 * 1024 * 1024};
++  size_t step_{8 * 1024 * 1024};
+   size_t alignment_{256};
+ 
+   bool throw_{false};
+diff --git a/inference/marian-fork/src/tensors/tensor_allocator.h b/inference/marian-fork/src/tensors/tensor_allocator.h
+index 218e1df..1dc8d47 100644
+--- a/inference/marian-fork/src/tensors/tensor_allocator.h
++++ b/inference/marian-fork/src/tensors/tensor_allocator.h
+@@ -13,10 +13,10 @@ class TensorAllocator {
+ private:
+   const size_t CHUNK = 128;
+   const size_t MBYTE = 1024 * 1024;
+-#if defined(WASM)
+-  // Drastically reduce the size of allocation leaps as Wasm is a heavily memory
+-  // constrained environment.
+-  const size_t GROW = MBYTE;
++#if defined(WASM) || defined(__ANDROID__) || defined(__APPLE__)
++  // Drastically reduce the size of allocation leaps on memory-constrained
++  // platforms (Wasm and mobile).
++  const size_t GROW = 4 * MBYTE;
+ #else
+   const size_t GROW = CHUNK * MBYTE;
+ #endif
+diff --git a/inference/marian-fork/src/translator/scorers.cpp b/inference/marian-fork/src/translator/scorers.cpp
+index 8423e2f..49e1bc9 100644
+--- a/inference/marian-fork/src/translator/scorers.cpp
++++ b/inference/marian-fork/src/translator/scorers.cpp
+@@ -111,8 +111,9 @@ std::vector<Ptr<Scorer>> createScorers(Ptr<Options> options, const std::vector<c
+     weights = options->get<std::vector<float>>("weights");
+ 
+   size_t i = 0;
++  const bool useMmap = options->get<bool>("model-mmap", false);
+   for(auto ptr : ptrs) {
+-    auto items = io::loadItems(ptr);
++    auto items = useMmap ? io::mmapItems(ptr) : io::loadItems(ptr);
+     std::string fname = "F" + std::to_string(i);
+ 
+     // load options specific for the scorer
+diff --git a/inference/src/translator/aligned.h b/inference/src/translator/aligned.h
+index 200793f..d78a167 100644
+--- a/inference/src/translator/aligned.h
++++ b/inference/src/translator/aligned.h
+@@ -1,6 +1,9 @@
+ #pragma once
+ #include <cstdlib>
+ #include <new>
++#if !defined(_MSC_VER)
++#include <sys/mman.h>
++#endif
+ #ifdef _MSC_VER
+ // Ensure _HAS_EXCEPTIONS is defined
+ #include <vcruntime.h>
+@@ -18,10 +21,10 @@ namespace bergamot {
+ 
+ template <class T> class AlignedVector {
+   public:
+-    AlignedVector() : mem_(nullptr), size_(0) {}
++    AlignedVector() : mem_(nullptr), size_(0), isMmap_(false) {}
+ 
+     explicit AlignedVector(std::size_t size, std::size_t alignment = 64 /* CPU cares about this */)
+-      : size_(size) {
++      : size_(size), isMmap_(false) {
+ #ifdef _MSC_VER
+       mem_ = static_cast<T*>(_aligned_malloc(size * sizeof(T), alignment));
+       if (!mem_) {
+@@ -42,9 +45,22 @@ template <class T> class AlignedVector {
+ #endif
+     }
+ 
+-    AlignedVector(AlignedVector &&from) : mem_(from.mem_), size_(from.size_) {
++#if !defined(_MSC_VER)
++    static AlignedVector fromMmap(T *ptr, std::size_t size) {
++      AlignedVector v;
++      v.mem_ = ptr;
++      v.size_ = size;
++      v.isMmap_ = true;
++      return v;
++    }
++#endif
++
++    bool isMmap() const { return isMmap_; }
++
++    AlignedVector(AlignedVector &&from) : mem_(from.mem_), size_(from.size_), isMmap_(from.isMmap_) {
+       from.mem_ = nullptr;
+       from.size_ = 0;
++      from.isMmap_ = false;
+     }
+ 
+     AlignedVector &operator=(AlignedVector &&from) {
+@@ -52,8 +68,10 @@ template <class T> class AlignedVector {
+       release();
+       mem_ = from.mem_;
+       size_ = from.size_;
++      isMmap_ = from.isMmap_;
+       from.mem_ = nullptr;
+       from.size_ = 0;
++      from.isMmap_ = false;
+       return *this;
+     }
+ 
+@@ -76,16 +94,25 @@ template <class T> class AlignedVector {
+     ReturnType *as() { return reinterpret_cast<ReturnType*>(mem_); }
+ 
+     void release() {
++      if (!mem_) return;
+ #ifdef _MSC_VER
+       _aligned_free(mem_);
+ #else
+-      std::free(mem_);
++      if (isMmap_) {
++        ::munmap(mem_, size_ * sizeof(T));
++      } else {
++        std::free(mem_);
++      }
+ #endif
++      mem_ = nullptr;
++      size_ = 0;
++      isMmap_ = false;
+     }
+ 
+   private:
+     T *mem_;
+     std::size_t size_;
++    bool isMmap_;
+ };
+ 
+ } // namespace bergamot
+diff --git a/inference/src/translator/translation_model.cpp b/inference/src/translator/translation_model.cpp
+index d447c51..ca795f4 100644
+--- a/inference/src/translator/translation_model.cpp
++++ b/inference/src/translator/translation_model.cpp
+@@ -113,8 +113,18 @@ void TranslationModel::loadBackend(size_t idx) {
+   }
+ 
+   // Similarly to the scorers, there is an extra copy of the model in the MemoryBundle. Since
+-  // the ExpressionGraph is loaded, it is relatively safe to clear this memory.
+-  memory_.models.clear();
++  // the ExpressionGraph is loaded, it is relatively safe to clear heap-backed model memory.
++  // Mmap-backed models must stay mapped for the lifetime of the ExpressionGraph.
++  bool anyMmap = false;
++  for (const auto& m : memory_.models) {
++    if (m.isMmap()) {
++      anyMmap = true;
++      break;
++    }
++  }
++  if (!anyMmap) {
++    memory_.models.clear();
++  }
+ }
+ 
+ // Make request process is shared between Async and Blocking workflow of translating.

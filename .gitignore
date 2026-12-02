@@ -24,4 +24,5 @@ wails_windows_*.syso
 /build/android/gen/
 /build/android/app/src/main/assets/bergamot-runtime/
 /build/bergamot-runtime/
+/build/native-bergamot/
 /build/ios/xcode/

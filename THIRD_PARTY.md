@@ -2,14 +2,24 @@
 
 Meronpan uses the following third-party software and models for on-device translation:
 
-## Bergamot Translator (`bergamot-translator.js`, `bergamot-translator.wasm`)
-- **Source**: Mozilla Firefox Translations (`https://github.com/mozilla-firefox/firefox/tree/main/toolkit/components/translations/bergamot-translator`, upstream `https://github.com/mozilla/translations`, v0.6.0 revision `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`).
-- **Distribution**: `bergamot-translator.js` is bundled on all platforms. `bergamot-translator.wasm` (pinned Firefox Remote Settings `translations-wasm` v3.0) is bundled directly inside the Android and iOS app packages and downloaded on demand on desktop.
+## Bergamot Translator (`bergamot-translator.js`, `bergamot-translator.wasm`, and native mobile library)
+- **Source**: Mozilla Firefox Translations (`https://github.com/mozilla/translations`, `inference/` v0.6.0, desktop WASM revision `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`; native mobile build pinned to commit `69c16b73f5e907466799d79e14b8df2241479c41`).
+- **Distribution**:
+  - **Desktop**: `bergamot-translator.js` is bundled; `bergamot-translator.wasm` (pinned Firefox Remote Settings `translations-wasm` v3.0) is downloaded on demand.
+  - **Android & iOS**: compiled natively from source into `libbergamot_native.a` and statically linked into the mobile app binary (no `.wasm` binaries are bundled on mobile).
 - **License**: Mozilla Public License 2.0 (MPL-2.0). Full text in `frontend/public/bergamot/MPL-2.0.LICENSE`.
 
-## fastText WebAssembly (`fasttext_wasm.js`, `fasttext_wasm.wasm`)
-- **Source**: Facebook Research fastText (`https://github.com/facebookresearch/fastText`), packaged for WebAssembly in Mozilla Firefox Translations (`https://github.com/mozilla/firefox-translations`).
-- **Distribution**: `fasttext_wasm.js` is bundled on all platforms. `fasttext_wasm.wasm` (pinned Firefox Remote Settings `translations-wasm` v0.1) is bundled directly inside the Android and iOS app packages and downloaded on demand on desktop.
+## Marian NMT (`marian-fork` and native inference dependencies on mobile)
+- **Marian NMT (`inference/marian-fork`)**: MIT License (`https://github.com/marian-nmt/marian-dev`, Mozilla `inference/marian-fork`).
+- **ruy (`google/ruy`, commit `2d950b3bfa7ebfbe7a97ecb44b1cc4da5ac1d6f0`)**: Apache License 2.0 (`https://github.com/google/ruy`), including **cpuinfo** (`https://github.com/pytorch/cpuinfo`, BSD-2-Clause License).
+- **SentencePiece (`browsermt/sentencepiece`)**: Apache License 2.0 (`https://github.com/google/sentencepiece`).
+- **ssplit-cpp (`browsermt/ssplit-cpp`, commit `a311f9865ade34db1e8e080e6cc146f55dafb067`)**: MIT License, statically linked with **PCRE2** (`pcre2-10.39`, BSD-3-Clause License).
+
+## fastText (`fasttext_wasm.js`, `fasttext_wasm.wasm`, and native mobile library)
+- **Source**: Facebook Research fastText (`https://github.com/facebookresearch/fastText`, native mobile build pinned to commit `1142dc4c4ecbc19cc16eee5cdd28472e689267e6`), packaged for WebAssembly in Mozilla Firefox Translations (`https://github.com/mozilla/firefox-translations`).
+- **Distribution**:
+  - **Desktop**: `fasttext_wasm.js` is bundled; `fasttext_wasm.wasm` (pinned Firefox Remote Settings `translations-wasm` v0.1) is downloaded on demand.
+  - **Android & iOS**: compiled natively from source into `libbergamot_native.a` and statically linked into the mobile app binary.
 - **License**: MIT License (fastText) / Mozilla Public License 2.0 (Firefox Translations WebAssembly packaging).
 
 ## fastText Language Identification Model (`lid.176.ftz`)
