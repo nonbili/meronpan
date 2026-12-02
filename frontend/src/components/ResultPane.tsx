@@ -1,20 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useValue } from "@legendapp/state/react";
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
-import {
-  translateProgress$,
-  translating$,
-  translationResult$,
-} from "../states/translation";
+import { activeTab$ } from "../states/translation";
 
 export function ResultPane() {
   const { t, locale } = useTranslation();
-  const result = useValue(translationResult$);
-  const translating = useValue(translating$);
-  const translateProgress = useValue(translateProgress$);
+  const activeTab = useValue(activeTab$);
+  const result = activeTab.translationResult;
+  const translating = activeTab.translating;
+  const translateProgress = activeTab.translateProgress;
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [activeTab.id]);
 
   const progressPct =
     translateProgress && translateProgress.total > 0

@@ -15,9 +15,19 @@ export interface AppInfo {
   trayMonochromeSupported?: boolean;
 }
 
+export interface PersistedTab {
+  id: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+  sourceText: string;
+}
+
 export interface UIPrefs {
   defaultEngine: string;
-  targetLanguage: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  tabs?: PersistedTab[];
+  activeTabId?: string;
   theme?: ThemeMode;
   language?: string;
   autoUpdateCheck?: boolean;

@@ -4,20 +4,19 @@ import { useTranslation } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
 import { openSettings } from "../states/bootstrap";
 import {
+  activeTab$,
   effectiveSourceForSwap,
-  sourceLanguage$,
   sourcePickerOpen$,
   swapLanguages,
-  targetLanguage$,
   targetPickerOpen$,
-  translationResult$,
 } from "../states/translation";
 
 export function LanguageBar() {
   const { t, locale } = useTranslation();
-  const sourceTag = useValue(sourceLanguage$);
-  const targetTag = useValue(targetLanguage$);
-  const result = useValue(translationResult$);
+  const activeTab = useValue(activeTab$);
+  const sourceTag = activeTab.sourceLanguage;
+  const targetTag = activeTab.targetLanguage;
+  const result = activeTab.translationResult;
 
   const detectedName = result?.sourceLanguage
     ? displayLanguageName(result.sourceLanguage, locale) ||

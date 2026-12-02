@@ -7,11 +7,12 @@ import {
   appInfo$,
   applyLanguagePreference,
   autoUpdateCheck$,
-  trayMonochrome$,
   dismissedUpdateVersion$,
+  type PersistedTab,
   resetAppMetaState,
   settingsOpen$,
   theme$,
+  trayMonochrome$,
   type UIPrefs,
 } from "./app";
 import { loadArgosOverview, resetArgosState } from "./argos";
@@ -31,9 +32,9 @@ import {
   resetMCPState,
 } from "./mcp";
 import {
+  hydrateTabs,
   languageTags$,
   resetTranslationState,
-  targetLanguage$,
 } from "./translation";
 import { loadUpdateStatus, resetUpdateState } from "./update";
 
@@ -86,11 +87,42 @@ export async function initializeAppState(): Promise<void> {
   dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
   void loadUpdateStatus();
 
-  const savedLang = prefs.targetLanguage?.trim() ?? "";
-  if (savedLang && (tags.length === 0 || tags.includes(savedLang))) {
-    targetLanguage$.set(savedLang);
-  } else if (tags.length > 0) {
-    targetLanguage$.set(defaultTargetLanguage(tags));
+  const fallbackTarget = tags.length > 0 ? defaultTargetLanguage(tags) : "en";
+  const normalizeTarget = (raw?: string): string => {
+    const trimmed = raw?.trim() ?? "";
+    if (trimmed && (tags.length === 0 || tags.includes(trimmed))) {
+      return trimmed;
+    }
+    return fallbackTarget;
+  };
+  const normalizeSource = (raw?: string): string => {
+    const trimmed = raw?.trim() ?? "";
+    if (trimmed && (tags.length === 0 || tags.includes(trimmed))) {
+      return trimmed;
+    }
+    return "";
+  };
+
+  if (Array.isArray(prefs.tabs) && prefs.tabs.length > 0) {
+    const hydrated: PersistedTab[] = prefs.tabs.map((tab, i) => ({
+      id: tab.id?.trim() || `tab-${i + 1}`,
+      sourceLanguage: normalizeSource(tab.sourceLanguage),
+      targetLanguage: normalizeTarget(tab.targetLanguage),
+      sourceText: typeof tab.sourceText === "string" ? tab.sourceText : "",
+    }));
+    hydrateTabs(hydrated, prefs.activeTabId);
+  } else {
+    hydrateTabs(
+      [
+        {
+          id: "tab-1",
+          sourceLanguage: normalizeSource(prefs.sourceLanguage),
+          targetLanguage: normalizeTarget(prefs.targetLanguage),
+          sourceText: "",
+        },
+      ],
+      "tab-1",
+    );
   }
 
   const savedEngine = prefs.defaultEngine?.trim() ?? "";

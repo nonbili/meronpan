@@ -199,7 +199,17 @@ describe("App", () => {
     });
     fireEvent.click(getByText("Japanese"));
     await waitFor(() =>
-      expect(savedPrefs).toContainEqual({ targetLanguage: "ja" }),
+      expect(savedPrefs).toContainEqual({
+        tabs: [
+          {
+            id: "tab-1",
+            sourceLanguage: "",
+            targetLanguage: "ja",
+            sourceText: "",
+          },
+        ],
+        activeTabId: "tab-1",
+      }),
     );
   });
 });

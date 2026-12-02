@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -42,9 +43,23 @@ func (a *App) handlePrefsCommand(command string, payload map[string]any) (any, e
 		if v, ok := payload["defaultEngine"].(string); ok {
 			next.DefaultEngine = strings.TrimSpace(v)
 		}
-		if v, ok := payload["targetLanguage"].(string); ok {
-			next.TargetLanguage = strings.TrimSpace(v)
+		if rawTabs, ok := payload["tabs"]; ok {
+			b, err := json.Marshal(rawTabs)
+			if err != nil {
+				a.mu.Unlock()
+				return nil, fmt.Errorf("invalid tabs payload: %w", err)
+			}
+			var parsed []TabPref
+			if err := json.Unmarshal(b, &parsed); err != nil {
+				a.mu.Unlock()
+				return nil, fmt.Errorf("invalid tabs payload: %w", err)
+			}
+			next.Tabs = parsed
 		}
+		if v, ok := payload["activeTabId"].(string); ok {
+			next.ActiveTabID = strings.TrimSpace(v)
+		}
+		next.Tabs, next.ActiveTabID = normalizeTabs(next.Tabs, next.ActiveTabID)
 		if v, ok := payload["theme"].(string); ok {
 			next.Theme = normalizeTheme(v)
 		}

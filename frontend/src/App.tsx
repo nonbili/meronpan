@@ -8,6 +8,7 @@ import { ResultPane } from "./components/ResultPane";
 import { SettingsModal } from "./components/SettingsModal";
 import { SourcePane } from "./components/SourcePane";
 import { StatusLine } from "./components/StatusLine";
+import { TabBar } from "./components/TabBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { startBergamotBridge } from "./lib/bergamotBridge";
 import { invoke, subscribeEvent } from "./lib/bridge";
@@ -28,14 +29,18 @@ import {
 import { refreshBackends } from "./states/engines";
 import { type PendingPairing, pendingPairings$ } from "./states/mcp";
 import {
+  activeTab$,
+  addTab,
+  closeActiveTab,
+  flushPendingTabsPersist,
   handleTranslateProgressEvent,
   languageTags$,
   setSourceLanguage,
   setTargetLanguage,
-  sourceLanguage$,
   sourcePickerOpen$,
   swapLanguages,
-  targetLanguage$,
+  switchTabByIndex,
+  tabs$,
   targetPickerOpen$,
 } from "./states/translation";
 import { applyUpdateStatus, runUpdateCheck } from "./states/update";
@@ -49,8 +54,9 @@ export function App() {
   const { t } = useTranslation();
   const autoUpdateCheck = useValue(autoUpdateCheck$);
   const languageTags = useValue(languageTags$);
-  const sourceTag = useValue(sourceLanguage$);
-  const targetTag = useValue(targetLanguage$);
+  const activeTab = useValue(activeTab$);
+  const sourceTag = activeTab.sourceLanguage;
+  const targetTag = activeTab.targetLanguage;
   const sourcePickerOpen = useValue(sourcePickerOpen$);
   const targetPickerOpen = useValue(targetPickerOpen$);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
@@ -90,12 +96,26 @@ export function App() {
     const onResize = () => {
       void invoke("window.resized").catch(() => undefined);
     };
+    const onFlush = () => {
+      flushPendingTabsPersist();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushPendingTabsPersist();
+      }
+    };
     window.addEventListener("resize", onResize);
+    window.addEventListener("pagehide", onFlush);
+    window.addEventListener("beforeunload", onFlush);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       stopBergamot();
       stopSystemTheme();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pagehide", onFlush);
+      window.removeEventListener("beforeunload", onFlush);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       offPairing();
       offProgress();
       offPairProgress();
@@ -135,6 +155,20 @@ export function App() {
       } else if (key === "," && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         openSettings();
+      } else if (key === "t" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        addTab();
+      } else if (key === "w" && !e.shiftKey && !e.altKey) {
+        if (tabs$.peek().length > 1) {
+          e.preventDefault();
+          closeActiveTab();
+        }
+      } else if (!e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9") {
+        const index = Number(e.key) - 1;
+        if (index < tabs$.peek().length) {
+          e.preventDefault();
+          switchTabByIndex(index);
+        }
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -143,6 +177,7 @@ export function App() {
 
   return (
     <div className="relative flex h-screen flex-col bg-surface text-primary">
+      <TabBar />
       <LanguageBar />
       <UpdateBanner />
       <StatusLine />

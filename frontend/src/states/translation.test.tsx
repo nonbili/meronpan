@@ -207,12 +207,22 @@ describe("On-device translation flows", () => {
     fireEvent.click(swapBtn);
     await waitFor(() => {
       expect(textarea.value).toBe("こんにちは");
-      expect(savedPrefs).toContainEqual({ targetLanguage: "en" });
+      expect(savedPrefs).toContainEqual({
+        tabs: [
+          {
+            id: "tab-1",
+            sourceLanguage: "ja",
+            targetLanguage: "en",
+            sourceText: "こんにちは",
+          },
+        ],
+        activeTabId: "tab-1",
+      });
       expect(getByText("Hello")).toBeTruthy();
     });
   });
 
-  it("offers 'Choose source language' on unknown_language, translates with chosen sourceLanguage, and resets on clear", async () => {
+  it("offers 'Choose source language' on unknown_language, translates with chosen sourceLanguage, and preserves tab language on clear", async () => {
     setAutoTranslateDelayForTests(20);
     const translateCalls: any[] = [];
 
@@ -272,7 +282,13 @@ describe("On-device translation flows", () => {
     expect(translateCalls[0].sourceLanguage).toBe("en");
 
     fireEvent.click(getByLabelText("Clear text"));
-    await waitFor(() => expect(getByText("Detect language")).toBeTruthy());
+    await waitFor(() => {
+      expect(
+        (getByPlaceholderText("Type or paste text…") as HTMLTextAreaElement)
+          .value,
+      ).toBe("");
+      expect(getByText("English → Japanese")).toBeTruthy();
+    });
   });
 
   it("offers inline 'Translate with Claude Code' and 'Set up Argos' on unsupported_language", async () => {
