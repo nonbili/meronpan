@@ -32,6 +32,7 @@
   "translator.automaticEngine": "자동",
   "translator.automaticEngineWith": "자동 · {engine}",
   "translator.downloadPairLine": "{language}이(가) 아직 다운로드되지 않았습니다",
+  "translator.downloadPairsLine": "{languages}이(가) 아직 다운로드되지 않았습니다",
   "translator.downloadRuntimeLine": "온디바이스 엔진이 아직 다운로드되지 않았습니다",
   "translator.downloadAction": "다운로드 ({size})",
   "translator.downloadingLine": "{target} 다운로드 중… {percent}%",

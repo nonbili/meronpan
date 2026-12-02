@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automatic",
   "translator.automaticEngineWith": "Automatic · {engine}",
   "translator.downloadPairLine": "{language} isn't downloaded yet",
+  "translator.downloadPairsLine": "{languages} aren't downloaded yet",
   "translator.downloadRuntimeLine": "On-device engine isn't downloaded yet",
   "translator.downloadAction": "Download ({size})",
   "translator.downloadingLine": "Downloading {target}… {percent}%",

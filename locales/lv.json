@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automātiski",
   "translator.automaticEngineWith": "Automātiski · {engine}",
   "translator.downloadPairLine": "{language} vēl nav lejupielādēta",
+  "translator.downloadPairsLine": "{languages} vēl nav lejupielādētas",
   "translator.downloadRuntimeLine": "Ierīces dzinējs vēl nav lejupielādēts",
   "translator.downloadAction": "Lejupielādēt ({size})",
   "translator.downloadingLine": "Lejupielādē {target}… {percent}%",

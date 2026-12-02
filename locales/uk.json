@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Автоматично",
   "translator.automaticEngineWith": "Автоматично · {engine}",
   "translator.downloadPairLine": "Мову {language} ще не завантажено",
+  "translator.downloadPairsLine": "Мови {languages} ще не завантажено",
   "translator.downloadRuntimeLine": "Локальний рушій ще не завантажено",
   "translator.downloadAction": "Завантажити ({size})",
   "translator.downloadingLine": "Завантаження {target}… {percent}%",

@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automatico",
   "translator.automaticEngineWith": "Automatico · {engine}",
   "translator.downloadPairLine": "{language} non è ancora stato scaricato",
+  "translator.downloadPairsLine": "{languages} non sono ancora stati scaricati",
   "translator.downloadRuntimeLine": "Il motore locale non è ancora stato scaricato",
   "translator.downloadAction": "Scarica ({size})",
   "translator.downloadingLine": "Download di {target}… {percent}%",

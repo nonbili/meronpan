@@ -7,6 +7,7 @@ import {
   useTranslation,
 } from "../lib/i18n";
 import { displayLanguageName } from "../lib/languages";
+import type { BergamotPairStatus } from "../states/bergamot";
 import { isMobile$, settingsOpen$ } from "../states/app";
 import { argosInstallProgress$, cancelArgosInstall } from "../states/argos";
 import { openSettings } from "../states/bootstrap";
@@ -23,6 +24,38 @@ import {
   runTranslation,
   sourcePickerOpen$,
 } from "../states/translation";
+
+// Bergamot models translate to or from English, and pairs without English pivot
+// through it (zh→ja is zh→en + en→ja). A missing model therefore means its
+// non-English language isn't downloaded: name that, not the model's target,
+// which for zh→en would be English.
+function missingPairsLabel(
+  pairs: BergamotPairStatus[],
+  targetTag: string,
+  locale: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const tags: string[] = [];
+  for (const pair of pairs) {
+    const tag =
+      pair.sourceLanguage === "en"
+        ? pair.targetLanguage
+        : pair.targetLanguage === "en"
+          ? pair.sourceLanguage
+          : pair.targetLanguage;
+    if (tag && !tags.includes(tag)) tags.push(tag);
+  }
+  if (tags.length === 0) tags.push(targetTag);
+  const names = tags.map((tag) => displayLanguageName(tag, locale) || tag);
+  if (names.length === 1) {
+    return t("translator.downloadPairLine", { language: names[0] });
+  }
+  const languages = new Intl.ListFormat(locale, {
+    style: "long",
+    type: "conjunction",
+  }).format(names);
+  return t("translator.downloadPairsLine", { languages });
+}
 
 export function StatusLine() {
   const { t, locale } = useTranslation();
@@ -82,15 +115,7 @@ export function StatusLine() {
                 locale,
               ) || targetName,
           })
-        : t("translator.downloadPairLine", {
-            language:
-              downloadPrompt.missingPairs.length === 1
-                ? displayLanguageName(
-                    downloadPrompt.missingPairs[0].targetLanguage,
-                    locale,
-                  ) || targetName
-                : targetName,
-          })
+        : missingPairsLabel(downloadPrompt.missingPairs, targetTag, locale, t)
     : "";
 
   return (

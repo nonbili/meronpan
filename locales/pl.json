@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automatycznie",
   "translator.automaticEngineWith": "Automatycznie · {engine}",
   "translator.downloadPairLine": "Język {language} nie został jeszcze pobrany",
+  "translator.downloadPairsLine": "Języki {languages} nie zostały jeszcze pobrane",
   "translator.downloadRuntimeLine": "Lokalny silnik nie został jeszcze pobrany",
   "translator.downloadAction": "Pobierz ({size})",
   "translator.downloadingLine": "Pobieranie {target}… {percent}%",

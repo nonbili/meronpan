@@ -144,6 +144,77 @@ describe("On-device translation flows", () => {
     expect(translateCalls[0].backend).toBe("bergamot");
   });
 
+  it("names the non-English language of missing pivot models", async () => {
+    setAutoTranslateDelayForTests(20);
+    let missing = [
+      {
+        pairKey: "de-en",
+        sourceLanguage: "de",
+        targetLanguage: "en",
+        sizeBytes: 1_048_576,
+        downloaded: false,
+      },
+    ];
+
+    installMockBridge(
+      defaultMockResponses({
+        "prefs.get": () => ({
+          defaultEngine: "",
+          targetLanguage: "ja",
+          theme: "system",
+        }),
+        "translate.backends": () => ({
+          backends: [
+            {
+              id: "bergamot",
+              name: "Firefox Translations (on-device)",
+              available: true,
+              onDevice: true,
+            },
+          ],
+        }),
+        "bergamot.check": () => ({
+          ready: false,
+          sourceLanguage: "de",
+          missingPairs: missing,
+          totalBytes: missing.length * 1_048_576,
+        }),
+      }),
+    );
+
+    const { getByPlaceholderText, getByText } = render(<App />);
+    await waitFor(() =>
+      expect(getByText("Automatic · On device")).toBeTruthy(),
+    );
+
+    // de→ja pivots through English; only de→en is missing.
+    fireEvent.change(getByPlaceholderText("Type or paste text…"), {
+      target: { value: "Guten Morgen" },
+    });
+    await waitFor(() =>
+      expect(getByText("German isn't downloaded yet")).toBeTruthy(),
+    );
+
+    missing = [
+      ...missing,
+      {
+        pairKey: "en-ja",
+        sourceLanguage: "en",
+        targetLanguage: "ja",
+        sizeBytes: 1_048_576,
+        downloaded: false,
+      },
+    ];
+    fireEvent.change(getByPlaceholderText("Type or paste text…"), {
+      target: { value: "Guten Abend" },
+    });
+    await waitFor(() =>
+      expect(
+        getByText("German and Japanese aren't downloaded yet"),
+      ).toBeTruthy(),
+    );
+  });
+
   it("swaps languages using detected language and moves translated text into source", async () => {
     setAutoTranslateDelayForTests(20);
     const savedPrefs: any[] = [];

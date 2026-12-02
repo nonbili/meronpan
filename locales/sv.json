@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automatisk",
   "translator.automaticEngineWith": "Automatisk · {engine}",
   "translator.downloadPairLine": "{language} har inte laddats ned ännu",
+  "translator.downloadPairsLine": "{languages} har inte laddats ned ännu",
   "translator.downloadRuntimeLine": "Lokal motor har inte laddats ned ännu",
   "translator.downloadAction": "Ladda ned ({size})",
   "translator.downloadingLine": "Laddar ned {target}… {percent}%",

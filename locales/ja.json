@@ -32,6 +32,7 @@
   "translator.automaticEngine": "自動",
   "translator.automaticEngineWith": "自動 · {engine}",
   "translator.downloadPairLine": "{language} はまだダウンロードされていません",
+  "translator.downloadPairsLine": "{languages} はまだダウンロードされていません",
   "translator.downloadRuntimeLine": "ローカルエンジンがまだダウンロードされていません",
   "translator.downloadAction": "ダウンロード ({size})",
   "translator.downloadingLine": "{target} をダウンロード中… {percent}%",

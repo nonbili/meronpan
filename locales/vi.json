@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Tự động",
   "translator.automaticEngineWith": "Tự động · {engine}",
   "translator.downloadPairLine": "Chưa tải xuống {language}",
+  "translator.downloadPairsLine": "Chưa tải xuống {languages}",
   "translator.downloadRuntimeLine": "Chưa tải xuống công cụ trên thiết bị",
   "translator.downloadAction": "Tải xuống ({size})",
   "translator.downloadingLine": "Đang tải {target}… {percent}%",

@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Αυτόματα",
   "translator.automaticEngineWith": "Αυτόματα · {engine}",
   "translator.downloadPairLine": "Δεν έχει γίνει λήψη για {language} ακόμα",
+  "translator.downloadPairsLine": "Δεν έχει γίνει λήψη για {languages} ακόμα",
   "translator.downloadRuntimeLine": "Δεν έχει γίνει λήψη της τοπικής μηχανής ακόμα",
   "translator.downloadAction": "Λήψη ({size})",
   "translator.downloadingLine": "Λήψη {target}… {percent}%",

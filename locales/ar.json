@@ -32,6 +32,7 @@
   "translator.automaticEngine": "تلقائي",
   "translator.automaticEngineWith": "تلقائي · {engine}",
   "translator.downloadPairLine": "لم يتم تنزيل {language} بعد",
+  "translator.downloadPairsLine": "لم يتم تنزيل {languages} بعد",
   "translator.downloadRuntimeLine": "لم يتم تنزيل المحرك المحلي بعد",
   "translator.downloadAction": "تنزيل ({size})",
   "translator.downloadingLine": "جارٍ تنزيل {target}… {percent}%",

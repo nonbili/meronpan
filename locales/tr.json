@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Otomatik",
   "translator.automaticEngineWith": "Otomatik · {engine}",
   "translator.downloadPairLine": "{language} henüz indirilmedi",
+  "translator.downloadPairsLine": "{languages} henüz indirilmedi",
   "translator.downloadRuntimeLine": "Yerel motor henüz indirilmedi",
   "translator.downloadAction": "İndir ({size})",
   "translator.downloadingLine": "{target} indiriliyor… %{percent}",

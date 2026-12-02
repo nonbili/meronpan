@@ -32,6 +32,7 @@
   "translator.automaticEngine": "Automaatne",
   "translator.automaticEngineWith": "Automaatne · {engine}",
   "translator.downloadPairLine": "{language} pole veel alla laaditud",
+  "translator.downloadPairsLine": "{languages} pole veel alla laaditud",
   "translator.downloadRuntimeLine": "Seadmesisene mootor pole veel alla laaditud",
   "translator.downloadAction": "Laadi alla ({size})",
   "translator.downloadingLine": "Allalaadimine: {target}… {percent}%",

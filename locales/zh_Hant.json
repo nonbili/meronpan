@@ -32,6 +32,7 @@
   "translator.automaticEngine": "自動",
   "translator.automaticEngineWith": "自動 · {engine}",
   "translator.downloadPairLine": "尚未下載{language}",
+  "translator.downloadPairsLine": "尚未下載{languages}",
   "translator.downloadRuntimeLine": "尚未下載本機引擎",
   "translator.downloadAction": "下載 ({size})",
   "translator.downloadingLine": "正在下載 {target}… {percent}%",
