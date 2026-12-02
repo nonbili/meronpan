@@ -451,17 +451,35 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Stream a Bergamot WASM or model file directly from app storage without
-     * copying it into Go or Java heap buffers.
+     * Stream a Bergamot WASM or model file without copying it into Go or Java
+     * heap buffers. Runtime files (/bergamot-assets/runtime/*) are streamed
+     * directly from the APK's bundled assets/bergamot-runtime/ directory;
+     * downloaded language models (/bergamot-assets/pairs/*) are streamed from
+     * app internal storage.
      */
     private WebResourceResponse serveBergamotAsset(String relPath) {
         try {
-            File root = new File(getFilesDir(), "meronpan/bergamot");
             String decoded = Uri.decode(relPath);
             if (decoded == null || decoded.isEmpty() || decoded.contains("..")) {
                 return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
                         new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
             }
+            if (decoded.startsWith("runtime/")) {
+                String name = decoded.substring("runtime/".length());
+                if (name.isEmpty() || name.contains("/") || name.contains("\\")) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                            new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
+                }
+                String mime = name.toLowerCase().endsWith(".wasm")
+                        ? "application/wasm"
+                        : "application/octet-stream";
+                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                headers.put("Access-Control-Allow-Origin", "*");
+                headers.put("Cache-Control", "private, max-age=3600");
+                InputStream in = getAssets().open("bergamot-runtime/" + name);
+                return new WebResourceResponse(mime, null, 200, "OK", headers, in);
+            }
+            File root = new File(getFilesDir(), "meronpan/bergamot");
             File file = new File(root, decoded);
             String rootCanon = root.getCanonicalPath();
             String fileCanon = file.getCanonicalPath();
@@ -478,6 +496,9 @@ public class MainActivity extends AppCompatActivity {
             headers.put("Content-Length", String.valueOf(file.length()));
             return new WebResourceResponse(mime, null, 200, "OK", headers,
                     new java.io.FileInputStream(file));
+        } catch (java.io.FileNotFoundException e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                    new java.util.HashMap<>(), new java.io.ByteArrayInputStream(new byte[0]));
         } catch (Exception e) {
             Log.e(TAG, "serveBergamotAsset failed: " + relPath, e);
             return new WebResourceResponse("text/plain", "UTF-8", 500, "Error",

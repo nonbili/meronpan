@@ -4,15 +4,18 @@ Meronpan uses the following third-party software and models for on-device transl
 
 ## Bergamot Translator (`bergamot-translator.js`, `bergamot-translator.wasm`)
 - **Source**: Mozilla Firefox Translations (`https://github.com/mozilla-firefox/firefox/tree/main/toolkit/components/translations/bergamot-translator`, upstream `https://github.com/mozilla/translations`, v0.6.0 revision `eea6e5a80aa4ddd86d9cc35ce9a65b79aa3ab96d`).
+- **Distribution**: `bergamot-translator.js` is bundled on all platforms. `bergamot-translator.wasm` (pinned Firefox Remote Settings `translations-wasm` v3.0) is bundled directly inside the Android and iOS app packages and downloaded on demand on desktop.
 - **License**: Mozilla Public License 2.0 (MPL-2.0). Full text in `frontend/public/bergamot/MPL-2.0.LICENSE`.
 
 ## fastText WebAssembly (`fasttext_wasm.js`, `fasttext_wasm.wasm`)
 - **Source**: Facebook Research fastText (`https://github.com/facebookresearch/fastText`), packaged for WebAssembly in Mozilla Firefox Translations (`https://github.com/mozilla/firefox-translations`).
+- **Distribution**: `fasttext_wasm.js` is bundled on all platforms. `fasttext_wasm.wasm` (pinned Firefox Remote Settings `translations-wasm` v0.1) is bundled directly inside the Android and iOS app packages and downloaded on demand on desktop.
 - **License**: MIT License (fastText) / Mozilla Public License 2.0 (Firefox Translations WebAssembly packaging).
 
 ## fastText Language Identification Model (`lid.176.ftz`)
-- **Source**: Facebook Research fastText (`https://fasttext.cc/docs/en/language-identification.html`), distributed via Firefox Remote Settings (`translations-identification-models`).
-- **License**: Creative Commons Attribution-ShareAlike 3.0 Unported (CC-BY-SA 3.0).
+- **Source**: Facebook Research fastText (`https://fasttext.cc/docs/en/language-identification.html`), distributed via Firefox Remote Settings (`translations-identification-models`, v1.0).
+- **Distribution**: Bundled directly inside the Android and iOS app packages and downloaded on demand on desktop.
+- **License**: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0, `https://creativecommons.org/licenses/by-sa/3.0/`).
 
 ## Mozilla Translation Models (`models.json` and per-language-pair models)
 - **Source**: Mozilla Translations (`https://github.com/mozilla/translations`), downloaded on demand from Mozilla's public translations bucket (`https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data`).

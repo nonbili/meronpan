@@ -594,5 +594,58 @@ func TestResumableDownloadsAcrossInterruptions(t *testing.T) {
 	}
 }
 
+func TestBundledRuntimeNeverHitsNetworkAndServesFromBundleDir(t *testing.T) {
+	bundleDir := t.TempDir()
+	wasmPayload := []byte("\x00asm-bundled-bergamot")
+	ftPayload := []byte("\x00asm-bundled-fasttext")
+	lidPayload := []byte("bundled-lid-model")
+	_ = os.WriteFile(filepath.Join(bundleDir, "bergamot-translator.wasm"), wasmPayload, 0o644)
+	_ = os.WriteFile(filepath.Join(bundleDir, "fasttext_wasm.wasm"), ftPayload, 0o644)
+	_ = os.WriteFile(filepath.Join(bundleDir, "lid.176.ftz"), lidPayload, 0o644)
+	_ = os.WriteFile(filepath.Join(bundleDir, "runtime-meta.json"), []byte(`{}`), 0o644)
+
+	// Any HTTP call to Remote Settings or Attachments must fail the test.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected network request when runtime is bundled: %s %s", r.Method, r.URL.Path)
+		http.Error(w, "forbidden", http.StatusForbidden)
+	}))
+	defer srv.Close()
+
+	store := NewStore(StoreOptions{
+		StateDir:           t.TempDir(),
+		RemoteSettingsURL:  srv.URL + "/rs",
+		AttachmentsBaseURL: srv.URL + "/",
+		HTTPClient:         srv.Client(),
+		BundledRuntime:     true,
+		BundledRuntimeDir:  bundleDir,
+	})
+
+	ok, diskBytes := store.RuntimeStatus()
+	if !ok || diskBytes != 0 {
+		t.Fatalf("RuntimeStatus = (%v, %d), want (true, 0)", ok, diskBytes)
+	}
+
+	rt, err := store.EnsureRuntime(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("EnsureRuntime with BundledRuntime failed: %v", err)
+	}
+	if rt.BergamotWasm != "runtime/bergamot-translator.wasm" || rt.FastTextWasm != "runtime/fasttext_wasm.wasm" || rt.LIDModel != "runtime/lid.176.ftz" {
+		t.Fatalf("unexpected RuntimeFiles: %+v", rt)
+	}
+
+	handler := AssetHandler(store)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, AssetPrefix+rt.BergamotWasm, nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/wasm" || !bytes.Equal(rec.Body.Bytes(), wasmPayload) {
+		t.Fatalf("AssetHandler bundled wasm: code=%d ct=%q len=%d", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
+	}
+
+	recTrav := httptest.NewRecorder()
+	handler.ServeHTTP(recTrav, httptest.NewRequest(http.MethodGet, AssetPrefix+"runtime/../secret", nil))
+	if recTrav.Code == http.StatusOK {
+		t.Fatalf("AssetHandler must block traversal out of BundledRuntimeDir")
+	}
+}
+
 // A short text like "hi" can't be detected confidently; with an explicit
 // source language Bergamot must skip detection and translate anyway.

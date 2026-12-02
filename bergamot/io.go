@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -67,6 +68,9 @@ func (s *Store) downloadResumable(
 	}
 	if existing > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", existing))
+		log.Printf("bergamot: GET %s (Range: bytes=%d-)", rawURL, existing)
+	} else {
+		log.Printf("bergamot: GET %s", rawURL)
 	}
 
 	resp, err := s.httpClient.Do(req)

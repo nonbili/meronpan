@@ -35,11 +35,18 @@ tasks:
       TASK_FORCE_YES: '{{if .YES}}true{{else}}false{{end}}'
     prompt: This will check and install Android development dependencies. Continue?
 
+  fetch:bergamot:runtime:
+    internal: true
+    summary: Fetch and verify pinned Bergamot WASM + LID runtime files for bundling in the APK
+    cmds:
+      - go run ./scripts/fetch-bergamot-runtime -cache build/bergamot-runtime -out build/android/app/src/main/assets/bergamot-runtime
+
   build:
     summary: Creates a debug build of the application for Android
     deps:
       - task: common:go:mod:tidy
       - task: generate:android:overlay
+      - task: fetch:bergamot:runtime
       - task: common:build:frontend
         vars:
           BUILD_FLAGS:

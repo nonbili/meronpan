@@ -78,17 +78,21 @@ export function OnDeviceLanguagesSection() {
         {bergamotPairs && (
           <span
             data-testid="bergamot-disk-badge"
-            title={t("settings.onDeviceDiskBreakdown", {
-              runtime: formatBytes(bergamotPairs.runtimeDiskBytes),
-              models: formatBytes(
-                bergamotPairs.modelsDiskBytes ??
-                  Math.max(
-                    0,
-                    bergamotPairs.totalDiskBytes -
-                      bergamotPairs.runtimeDiskBytes,
-                  ),
-              ),
-            })}
+            title={
+              bergamotPairs.runtimeDiskBytes > 0
+                ? t("settings.onDeviceDiskBreakdown", {
+                    runtime: formatBytes(bergamotPairs.runtimeDiskBytes),
+                    models: formatBytes(
+                      bergamotPairs.modelsDiskBytes ??
+                        Math.max(
+                          0,
+                          bergamotPairs.totalDiskBytes -
+                            bergamotPairs.runtimeDiskBytes,
+                        ),
+                    ),
+                  })
+                : undefined
+            }
             className="text-[11px] text-secondary"
           >
             {t("settings.onDeviceTotalDisk", {

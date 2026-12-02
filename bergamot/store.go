@@ -67,6 +67,13 @@ type StoreOptions struct {
 	// DownloadLifecycle optionally wraps network downloads (e.g. Android foreground
 	// service or iOS UIApplication background task).
 	DownloadLifecycle DownloadLifecycle
+	// BundledRuntime indicates the WASM/LID runtime is shipped inside the app
+	// bundle (mobile builds) so EnsureRuntime never downloads executable code.
+	BundledRuntime bool
+	// BundledRuntimeDir optionally points to the on-disk directory containing
+	// the bundled runtime files (e.g. iOS .app/bergamot-runtime) so AssetHandler
+	// serves /bergamot-assets/runtime/* directly from the app bundle.
+	BundledRuntimeDir string
 }
 
 // Store manages downloading, verifying, caching, and serving Bergamot models
@@ -80,6 +87,8 @@ type Store struct {
 	cacheMaxAge        time.Duration
 	pinnedHashes       RuntimeHashes
 	downloadLifecycle  DownloadLifecycle
+	bundledRuntime     bool
+	bundledRuntimeDir  string
 
 	mu       sync.Mutex
 	registry *Registry
@@ -126,8 +135,16 @@ func NewStore(opts StoreOptions) *Store {
 		cacheMaxAge:        maxAge,
 		pinnedHashes:       pinned,
 		downloadLifecycle:  opts.DownloadLifecycle,
+		bundledRuntime:     opts.BundledRuntime || strings.TrimSpace(opts.BundledRuntimeDir) != "",
+		bundledRuntimeDir:  strings.TrimSpace(opts.BundledRuntimeDir),
 		pairLock:           make(map[string]*sync.Mutex),
 	}
+}
+
+// BundledRuntimeDir returns the optional on-disk directory containing bundled
+// runtime assets (non-empty on iOS where the runtime lives in the .app bundle).
+func (s *Store) BundledRuntimeDir() string {
+	return s.bundledRuntimeDir
 }
 
 func (s *Store) beginDownload(label string) (update func(progress, total float64), end func()) {

@@ -35,6 +35,12 @@ tasks:
       TASK_FORCE_YES: '{{if .YES}}true{{else}}false{{end}}'
     prompt: This will check and install iOS development dependencies. Continue?
 
+  fetch:bergamot:runtime:
+    internal: true
+    summary: Fetch and verify pinned Bergamot WASM + LID runtime files for bundling in the .app
+    cmds:
+      - go run ./scripts/fetch-bergamot-runtime -cache build/bergamot-runtime
+
   # Note: Bindings generation may show CGO warnings for iOS C imports.
   # These warnings are harmless and don't affect the generated bindings,
   # as the generator only needs to parse Go types, not C implementations.
@@ -43,6 +49,7 @@ tasks:
     deps:
       - task: generate:ios:overlay
       - task: generate:ios:xcode
+      - task: fetch:bergamot:runtime
       - task: common:go:mod:tidy
       - task: common:build:frontend
         vars:
@@ -123,6 +130,8 @@ tasks:
       - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.app"
       - cp "{{.BIN_DIR}}/{{.APP_NAME | lower}}" "{{.BIN_DIR}}/{{.APP_NAME}}.app/"
       - cp build/ios/Info.plist "{{.BIN_DIR}}/{{.APP_NAME}}.app/"
+      - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.app/bergamot-runtime"
+      - cp build/bergamot-runtime/bergamot/runtime/* "{{.BIN_DIR}}/{{.APP_NAME}}.app/bergamot-runtime/"
       - |
         # Embed the provisioning profile for device builds when provided
         if [ "{{.IOS_PLATFORM}}" = "device" ] && [ -n "{{.PROVISIONING_PROFILE}}" ]; then
@@ -295,6 +304,8 @@ tasks:
       - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app"
       - cp "{{.BIN_DIR}}/{{.APP_NAME | lower}}" "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/{{.APP_NAME | lower}}"
       - cp build/ios/Info.dev.plist "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/Info.plist"
+      - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/bergamot-runtime"
+      - cp build/bergamot-runtime/bergamot/runtime/* "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/bergamot-runtime/"
       - |
         # Compile asset catalog and embed icons for dev bundle
         APP_BUNDLE="{{.BIN_DIR}}/{{.APP_NAME}}.dev.app"

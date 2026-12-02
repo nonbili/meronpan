@@ -133,10 +133,13 @@ type App struct {
 
 func NewApp() *App {
 	dir := appStateDir()
-	log.Printf("meronpan mobile: stateDir=%s", dir)
+	rtDir := mobileBundledRuntimeDir()
+	log.Printf("meronpan mobile: stateDir=%s bundledRuntimeDir=%s", dir, rtDir)
 	store := bergamot.NewStore(bergamot.StoreOptions{
 		StateDir:          dir,
 		DownloadLifecycle: newMobileDownloadLifecycle(),
+		BundledRuntime:    true,
+		BundledRuntimeDir: rtDir,
 	})
 	return &App{
 		stateDir: dir,
@@ -209,6 +212,8 @@ func (a *App) Startup(ctx context.Context) {
 		store := bergamot.NewStore(bergamot.StoreOptions{
 			StateDir:          a.stateDir,
 			DownloadLifecycle: newMobileDownloadLifecycle(),
+			BundledRuntime:    true,
+			BundledRuntimeDir: mobileBundledRuntimeDir(),
 		})
 		a.bergamot = bergamot.NewEngine(bergamot.EngineOptions{
 			Store: store,

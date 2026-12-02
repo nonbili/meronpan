@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,43 @@ type RuntimeHashes struct {
 	BergamotWasm string
 	FastTextWasm string
 	LIDModel     string
+}
+
+// DefaultRuntimeHashes returns the pinned SHA-256 digests for the compatible
+// Bergamot WASM, fastText WASM, and fastText LID runtime artifacts.
+func DefaultRuntimeHashes() RuntimeHashes {
+	return RuntimeHashes{
+		BergamotWasm: DefaultBergamotWasmSHA256,
+		FastTextWasm: DefaultFastTextWasmSHA256,
+		LIDModel:     DefaultLIDModelSHA256,
+	}
+}
+
+// VerifyRuntimeDir verifies that rtDir contains all required Bergamot runtime
+// artifacts and that their SHA-256 digests match hashes.
+func VerifyRuntimeDir(rtDir string, hashes RuntimeHashes) error {
+	checks := []struct {
+		name string
+		hash string
+	}{
+		{name: "bergamot-translator.wasm", hash: hashes.BergamotWasm},
+		{name: "fasttext_wasm.wasm", hash: hashes.FastTextWasm},
+		{name: "lid.176.ftz", hash: hashes.LIDModel},
+	}
+	for _, c := range checks {
+		p := filepath.Join(rtDir, c.name)
+		got, err := fileSHA256(p)
+		if err != nil {
+			return fmt.Errorf("verify %s: %w", c.name, err)
+		}
+		if c.hash == "" || !strings.EqualFold(got, c.hash) {
+			return fmt.Errorf("verify %s: sha256 mismatch: got %s, want %s", c.name, got, c.hash)
+		}
+	}
+	if !fileNonEmpty(filepath.Join(rtDir, "runtime-meta.json")) {
+		return fmt.Errorf("verify runtime-meta.json: missing or empty")
+	}
+	return nil
 }
 
 // ProgressFunc reports download or translation progress (completed, total).
@@ -77,6 +115,10 @@ func (s *Store) EnsureRuntime(ctx context.Context, onProgress ProgressFunc) (Run
 		BergamotWasm: "runtime/bergamot-translator.wasm",
 		FastTextWasm: "runtime/fasttext_wasm.wasm",
 		LIDModel:     "runtime/lid.176.ftz",
+	}
+
+	if s.bundledRuntime {
+		return files, nil
 	}
 
 	if fileNonEmpty(bgPath) && fileNonEmpty(ftPath) && fileNonEmpty(lidPath) && fileNonEmpty(metaPath) {
@@ -169,6 +211,7 @@ func (s *Store) EnsureRuntime(ctx context.Context, onProgress ProgressFunc) (Run
 
 func (s *Store) fetchRemoteSettingsRecords(ctx context.Context, collection string) ([]rsRecord, error) {
 	u := fmt.Sprintf("%s/buckets/main/collections/%s/records", s.remoteSettingsURL, collection)
+	log.Printf("bergamot: GET %s", u)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err

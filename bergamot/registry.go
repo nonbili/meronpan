@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -311,7 +312,9 @@ func FetchAndCacheRegistry(ctx context.Context, client *http.Client, baseURL, ca
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/db/models.json", nil)
+	modelsURL := baseURL + "/db/models.json"
+	log.Printf("bergamot: GET %s", modelsURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsURL, nil)
 	if err != nil {
 		return nil, err
 	}

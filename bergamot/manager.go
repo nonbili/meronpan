@@ -55,6 +55,9 @@ func (s *Store) RuntimeStatus() (bool, int64) {
 	if s == nil {
 		return false, 0
 	}
+	if s.bundledRuntime {
+		return true, 0
+	}
 	rtDir := filepath.Join(s.rootDir, "runtime")
 	names := []string{"bergamot-translator.wasm", "fasttext_wasm.wasm", "lid.176.ftz", "runtime-meta.json"}
 	var total int64

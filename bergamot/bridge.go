@@ -473,8 +473,14 @@ func AssetHandler(store *Store) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		fullPath := filepath.Join(store.RootDir(), filepath.FromSlash(cleaned))
-		rootAbs, err := filepath.Abs(store.RootDir())
+		baseDir := store.RootDir()
+		relPath := cleaned
+		if bundledDir := store.BundledRuntimeDir(); bundledDir != "" && strings.HasPrefix(cleaned, "runtime/") {
+			baseDir = bundledDir
+			relPath = strings.TrimPrefix(cleaned, "runtime/")
+		}
+		fullPath := filepath.Join(baseDir, filepath.FromSlash(relPath))
+		rootAbs, err := filepath.Abs(baseDir)
 		if err != nil {
 			http.NotFound(w, r)
 			return
