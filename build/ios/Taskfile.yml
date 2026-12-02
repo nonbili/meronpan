@@ -286,13 +286,13 @@ tasks:
     summary: Generate iOS Xcode project structure and assets
     sources:
       - build/config.yml
-      - build/appicon.png
+      - build/ios/appicon.png
     generates:
       - build/ios/xcode/main/main.m
       - build/ios/xcode/main/Assets.xcassets/**/*
       - build/ios/xcode/project.pbxproj
     cmds:
-      - wails3 ios xcode:gen -outdir build/ios/xcode -config build/config.yml
+      - wails3 ios xcode:gen -outdir build/ios/xcode -config build/config.yml -icon build/ios/appicon.png
 
   run:
     summary: Run the application in iOS Simulator
