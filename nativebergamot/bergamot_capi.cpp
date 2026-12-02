@@ -1,5 +1,6 @@
 #include "bergamot_capi.h"
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -10,14 +11,17 @@
 #include <utility>
 #include <vector>
 
+#if !defined(_WIN32)
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 #if defined(__APPLE__)
 #include <malloc/malloc.h>
 #endif
 
+#include "translator/beam_search.h"
 #include "translator/byte_array_util.h"
 #include "translator/parser.h"
 #include "translator/response_options.h"
@@ -44,6 +48,7 @@ void set_err(char** err_out, const std::string& msg) {
   }
 }
 
+#if !defined(_WIN32)
 marian::bergamot::AlignedMemory mmap_file_readonly(const std::string& path) {
   int fd = ::open(path.c_str(), O_RDONLY);
   if (fd < 0) {
@@ -62,6 +67,16 @@ marian::bergamot::AlignedMemory mmap_file_readonly(const std::string& path) {
   }
   return marian::bergamot::AlignedMemory::fromMmap(static_cast<char*>(ptr), len);
 }
+#endif
+
+struct CancelFlagGuard {
+  explicit CancelFlagGuard(const std::atomic<bool>* flag) {
+    marian::setThreadCancelFlag(flag);
+  }
+  ~CancelFlagGuard() {
+    marian::setThreadCancelFlag(nullptr);
+  }
+};
 
 }  // namespace
 
@@ -71,6 +86,10 @@ struct bergamot_service {
 
 struct bergamot_model {
   std::shared_ptr<marian::bergamot::TranslationModel> model;
+};
+
+struct bergamot_cancel {
+  std::atomic<bool> cancelled{false};
 };
 
 struct fasttext_lid {
@@ -96,9 +115,33 @@ void bergamot_service_free(bergamot_service_t* svc) {
   delete svc;
 }
 
+bergamot_cancel_t* bergamot_cancel_new(void) {
+  try {
+    return new bergamot_cancel();
+  } catch (...) {
+    return nullptr;
+  }
+}
+
+void bergamot_cancel_trigger(bergamot_cancel_t* cancel) {
+  if (cancel) {
+    cancel->cancelled.store(true, std::memory_order_relaxed);
+  }
+}
+
+void bergamot_cancel_reset(bergamot_cancel_t* cancel) {
+  if (cancel) {
+    cancel->cancelled.store(false, std::memory_order_relaxed);
+  }
+}
+
+void bergamot_cancel_free(bergamot_cancel_t* cancel) {
+  delete cancel;
+}
+
 bergamot_model_t* bergamot_model_load(
-    const char* /*src_lang*/,
-    const char* /*tgt_lang*/,
+    const char* src_lang,
+    const char* tgt_lang,
     const char* model_path,
     const char* lex_path,
     const char* vocab_path,
@@ -127,9 +170,24 @@ bergamot_model_t* bergamot_model_load(
       mini_batch_words = 256;
     }
 
+#if defined(_WIN32)
+    use_mmap = 0;
+#endif
+
     std::ostringstream cfg;
     const char* v0 = has_shared_vocab ? vocab_path : src_vocab_path;
     const char* v1 = has_shared_vocab ? vocab_path : trg_vocab_path;
+    // Escape backslashes for YAML double-quoted strings (Windows paths).
+    auto yaml_escape = [](const char* s) {
+      std::string out;
+      for (const char* p = s; *p; ++p) {
+        if (*p == '\\' || *p == '"') {
+          out.push_back('\\');
+        }
+        out.push_back(*p);
+      }
+      return out;
+    };
     cfg << "beam-size: 1\n"
         << "normalize: 1.0\n"
         << "word-penalty: 0\n"
@@ -145,17 +203,20 @@ bergamot_model_t* bergamot_model_load(
         << "alignment: soft\n"
         << "ssplit-mode: paragraph\n"
         << "vocabs:\n"
-        << "  - \"" << v0 << "\"\n"
-        << "  - \"" << v1 << "\"\n";
+        << "  - \"" << yaml_escape(v0) << "\"\n"
+        << "  - \"" << yaml_escape(v1) << "\"\n";
     if (use_mmap) {
       cfg << "model-mmap: true\n";
     }
 
     marian::bergamot::MemoryBundle bundle;
+#if !defined(_WIN32)
     if (use_mmap) {
       bundle.models.emplace_back(mmap_file_readonly(model_path));
       bundle.shortlist = mmap_file_readonly(lex_path);
-    } else {
+    } else
+#endif
+    {
       bundle.models.emplace_back(marian::bergamot::loadFileToMemory(model_path, 256));
       bundle.shortlist = marian::bergamot::loadFileToMemory(lex_path, 64);
     }
@@ -174,6 +235,9 @@ bergamot_model_t* bergamot_model_load(
 
     auto opts = marian::bergamot::parseOptionsFromString(cfg.str(), /*validate=*/false);
     auto model = std::make_shared<marian::bergamot::TranslationModel>(opts, std::move(bundle), /*replicas=*/1);
+    if (tgt_lang && *tgt_lang) {
+      model->registerTargetLanguage(tgt_lang);
+    }
 
     auto* handle = new bergamot_model();
     handle->model = std::move(model);
@@ -200,21 +264,28 @@ int bergamot_translate(
     bergamot_model_t* model2,
     const char* const* inputs,
     int count,
+    bergamot_cancel_t* cancel,
     char*** outputs_out,
     char** err_out) {
   try {
     if (!svc || !svc->service || !model1 || !model1->model || !outputs_out) {
       set_err(err_out, "invalid arguments to bergamot_translate");
-      return -1;
+      return BERGAMOT_ERR;
     }
     if (count < 0) {
       set_err(err_out, "negative segment count");
-      return -1;
+      return BERGAMOT_ERR;
+    }
+    if (cancel && cancel->cancelled.load(std::memory_order_relaxed)) {
+      set_err(err_out, "translation cancelled");
+      return BERGAMOT_ERR_CANCELLED;
     }
     if (count == 0) {
       *outputs_out = nullptr;
-      return 0;
+      return BERGAMOT_OK;
     }
+
+    CancelFlagGuard cancel_guard(cancel ? &cancel->cancelled : nullptr);
 
     std::vector<std::string> sources;
     sources.reserve(static_cast<size_t>(count));
@@ -235,30 +306,33 @@ int bergamot_translate(
 
     if (static_cast<int>(responses.size()) != count) {
       set_err(err_out, "bergamot response count mismatch");
-      return -1;
+      return BERGAMOT_ERR;
     }
 
     char** out = static_cast<char**>(std::calloc(static_cast<size_t>(count), sizeof(char*)));
     if (!out) {
       set_err(err_out, "out of memory allocating output array");
-      return -1;
+      return BERGAMOT_ERR;
     }
     for (int i = 0; i < count; ++i) {
       out[i] = dup_cstr(responses[static_cast<size_t>(i)].target.text);
       if (!out[i]) {
         bergamot_strings_free(out, count);
         set_err(err_out, "out of memory duplicating translated segment");
-        return -1;
+        return BERGAMOT_ERR;
       }
     }
     *outputs_out = out;
-    return 0;
+    return BERGAMOT_OK;
+  } catch (const marian::TranslationCancelledException& e) {
+    set_err(err_out, e.what());
+    return BERGAMOT_ERR_CANCELLED;
   } catch (const std::exception& e) {
     set_err(err_out, e.what());
-    return -1;
+    return BERGAMOT_ERR;
   } catch (...) {
     set_err(err_out, "unknown C++ exception during bergamot_translate");
-    return -1;
+    return BERGAMOT_ERR;
   }
 }
 
@@ -306,7 +380,7 @@ int fasttext_lid_detect(
   try {
     if (!lid || !lang_out || !confidence_out) {
       set_err(err_out, "invalid arguments to fasttext_lid_detect");
-      return -1;
+      return BERGAMOT_ERR;
     }
     std::string input(text ? text : "", text_len);
     std::istringstream iss(input);
@@ -315,7 +389,7 @@ int fasttext_lid_detect(
     if (predictions.empty()) {
       *lang_out = dup_cstr("");
       *confidence_out = 0.0;
-      return 0;
+      return BERGAMOT_OK;
     }
     std::string label = predictions[0].second;
     const std::string prefix = "__label__";
@@ -324,13 +398,13 @@ int fasttext_lid_detect(
     }
     *lang_out = dup_cstr(label);
     *confidence_out = static_cast<double>(predictions[0].first);
-    return 0;
+    return BERGAMOT_OK;
   } catch (const std::exception& e) {
     set_err(err_out, e.what());
-    return -1;
+    return BERGAMOT_ERR;
   } catch (...) {
     set_err(err_out, "unknown C++ exception during fasttext_lid_detect");
-    return -1;
+    return BERGAMOT_ERR;
   }
 }
 

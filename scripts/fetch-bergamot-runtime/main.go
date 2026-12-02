@@ -1,9 +1,7 @@
-// Command fetch-bergamot-runtime fetches and verifies the pinned Bergamot WASM,
-// fastText WASM, and fastText LID runtime artifacts for app bundles.
-// With -lid-only (used by mobile builds that run Bergamot + fastText natively),
-// only lid.176.ftz is copied to -out and any stale .wasm files are removed.
-// Versions and SHA-256 hashes come directly from package bergamot so there is
-// a single source of truth.
+// Command fetch-bergamot-runtime fetches and verifies the pinned fastText LID
+// model (lid.176.ftz) for bundling in mobile app packages (Android APK / iOS .app).
+// Version and SHA-256 hash come directly from package bergamot so there is a
+// single source of truth.
 package main
 
 import (
@@ -19,17 +17,11 @@ import (
 	"github.com/nonbili/meronpan/bergamot"
 )
 
-var fullRuntimeFilenames = []string{
-	"bergamot-translator.wasm",
-	"fasttext_wasm.wasm",
-	"lid.176.ftz",
-	"runtime-meta.json",
-}
-
 func main() {
-	cacheDir := flag.String("cache", "build/bergamot-runtime", "gitignored cache directory for fetched runtime artifacts")
-	outDir := flag.String("out", "", "optional destination directory to copy verified runtime files into")
-	lidOnly := flag.Bool("lid-only", false, "only verify/copy lid.176.ftz (for native mobile builds without WASM)")
+	cacheDir := flag.String("cache", "build/bergamot-runtime", "gitignored cache directory for fetched LID model")
+	outDir := flag.String("out", "", "optional destination directory to copy verified lid.176.ftz into")
+	// Retained as a no-op flag for backwards compatibility with mobile Taskfiles.
+	_ = flag.Bool("lid-only", true, "verify/copy lid.176.ftz only (default)")
 	flag.Parse()
 
 	if *cacheDir == "" {
@@ -37,17 +29,10 @@ func main() {
 	}
 
 	rtDir := filepath.Join(*cacheDir, "bergamot", "runtime")
-	hashes := bergamot.DefaultRuntimeHashes()
+	lidHash := bergamot.DefaultRuntimeHashes().LIDModel
 
-	verifyCache := func() error {
-		if *lidOnly {
-			return bergamot.VerifyLIDOnlyDir(rtDir, hashes.LIDModel)
-		}
-		return bergamot.VerifyRuntimeDir(rtDir, hashes)
-	}
-
-	// Fast path: if cached files exist and match pinned SHA-256 digests, skip network.
-	if err := verifyCache(); err != nil {
+	// Fast path: if cached lid.176.ftz exists and matches pinned SHA-256, skip network.
+	if err := bergamot.VerifyLIDOnlyDir(rtDir, lidHash); err != nil {
 		_ = os.RemoveAll(rtDir)
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -59,50 +44,29 @@ func main() {
 		if _, err := store.EnsureRuntime(ctx, nil); err != nil {
 			log.Fatalf("fetch-bergamot-runtime: fetch failed: %v", err)
 		}
-		if err := verifyCache(); err != nil {
+		if err := bergamot.VerifyLIDOnlyDir(rtDir, lidHash); err != nil {
 			log.Fatalf("fetch-bergamot-runtime: post-fetch verification failed: %v", err)
 		}
-		fmt.Printf("fetch-bergamot-runtime: fetched and verified runtime in %s\n", rtDir)
+		fmt.Printf("fetch-bergamot-runtime: fetched and verified lid.176.ftz in %s\n", rtDir)
 	} else {
-		fmt.Printf("fetch-bergamot-runtime: using verified cached runtime in %s\n", rtDir)
+		fmt.Printf("fetch-bergamot-runtime: using verified cached lid.176.ftz in %s\n", rtDir)
 	}
 
 	if *outDir != "" {
-		names := fullRuntimeFilenames
-		if *lidOnly {
-			names = []string{"lid.176.ftz"}
-			// Remove any previously bundled WASM files so mobile bundles stay lean.
-			for _, stale := range []string{"bergamot-translator.wasm", "fasttext_wasm.wasm", "runtime-meta.json"} {
-				_ = os.Remove(filepath.Join(*outDir, stale))
-			}
+		// Remove any previously bundled WASM files so mobile bundles stay lean.
+		for _, stale := range []string{"bergamot-translator.wasm", "fasttext_wasm.wasm", "runtime-meta.json"} {
+			_ = os.Remove(filepath.Join(*outDir, stale))
 		}
-		if err := copyRuntimeFiles(rtDir, *outDir, names); err != nil {
+		if err := os.MkdirAll(*outDir, 0o755); err != nil {
+			log.Fatalf("fetch-bergamot-runtime: mkdir %s failed: %v", *outDir, err)
+		}
+		if err := copyFile(filepath.Join(rtDir, "lid.176.ftz"), filepath.Join(*outDir, "lid.176.ftz")); err != nil {
 			log.Fatalf("fetch-bergamot-runtime: copy to %s failed: %v", *outDir, err)
 		}
-		if *lidOnly {
-			if err := bergamot.VerifyLIDOnlyDir(*outDir, hashes.LIDModel); err != nil {
-				log.Fatalf("fetch-bergamot-runtime: output verification failed: %v", err)
-			}
-		} else {
-			if err := bergamot.VerifyRuntimeDir(*outDir, hashes); err != nil {
-				log.Fatalf("fetch-bergamot-runtime: output verification failed: %v", err)
-			}
+		if err := bergamot.VerifyLIDOnlyDir(*outDir, lidHash); err != nil {
+			log.Fatalf("fetch-bergamot-runtime: output verification failed: %v", err)
 		}
 	}
-}
-
-func copyRuntimeFiles(srcDir, dstDir string, names []string) error {
-	if err := os.MkdirAll(dstDir, 0o755); err != nil {
-		return err
-	}
-	for _, name := range names {
-		srcPath := filepath.Join(srcDir, name)
-		dstPath := filepath.Join(dstDir, name)
-		if err := copyFile(srcPath, dstPath); err != nil {
-			return fmt.Errorf("copy %s: %w", name, err)
-		}
-	}
-	return nil
 }
 
 func copyFile(srcPath, dstPath string) error {

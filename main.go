@@ -7,13 +7,10 @@ import (
 	"embed"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"runtime"
-	"strings"
 	"sync/atomic"
 
-	"github.com/nonbili/meronpan/bergamot"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -70,17 +67,7 @@ func main() {
 		},
 		ShouldQuit: app.shouldQuit,
 		Assets: application.AssetOptions{
-			Handler: func() http.Handler {
-				staticHandler := application.AssetFileServerFS(assets)
-				bgHandler := bergamot.AssetHandler(app.bergamotStore())
-				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if strings.HasPrefix(r.URL.Path, bergamot.AssetPrefix) {
-						bgHandler.ServeHTTP(w, r)
-						return
-					}
-					staticHandler.ServeHTTP(w, r)
-				})
-			}(),
+			Handler: application.AssetFileServerFS(assets),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: appUniqueID(),

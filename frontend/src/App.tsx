@@ -11,7 +11,6 @@ import { SourcePane } from "./components/SourcePane";
 import { StatusLine } from "./components/StatusLine";
 import { TabBar } from "./components/TabBar";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { startBergamotBridge } from "./lib/bergamotBridge";
 import { invoke, subscribeEvent } from "./lib/bridge";
 import { useTranslation } from "./lib/i18n";
 import { subscribeSystemTheme } from "./lib/theme";
@@ -33,7 +32,6 @@ import {
   openSettings,
   resetAppStateForTests,
 } from "./states/bootstrap";
-import { refreshBackends } from "./states/engines";
 import { type PendingPairing, pendingPairings$ } from "./states/mcp";
 import {
   recentSourceLanguages$,
@@ -78,9 +76,6 @@ export function App() {
   const sourceRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    const stopBergamot = startBergamotBridge(() => {
-      void refreshBackends();
-    });
     const stopSystemTheme = subscribeSystemTheme(() => theme$.peek());
     void initializeAppState();
 
@@ -145,7 +140,6 @@ export function App() {
     };
 
     return () => {
-      stopBergamot();
       stopSystemTheme();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pagehide", onFlush);

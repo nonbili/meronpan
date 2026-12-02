@@ -2,17 +2,24 @@
 set -euo pipefail
 
 # Build pinned native Bergamot (mozilla/translations inference + marian-fork + ruy
-# + sentencepiece + ssplit-cpp) and fastText (LID) into a single static library
-# per mobile target under build/native-bergamot/out/<target>/libbergamot_native.a.
+# + intgemm + sentencepiece + ssplit-cpp) and fastText (LID):
+#   - Mobile targets -> single static library:
+#       build/native-bergamot/out/<target>/libbergamot_native.a
+#   - Desktop targets -> standalone helper executable:
+#       build/native-bergamot/out/<target>/meronpan-bergamot[.exe]
 #
 # Usage:
 #   ./scripts/build-native-bergamot.sh android-arm64
 #   ./scripts/build-native-bergamot.sh ios-arm64
 #   ./scripts/build-native-bergamot.sh ios-sim-arm64
+#   ./scripts/build-native-bergamot.sh darwin-arm64
+#   ./scripts/build-native-bergamot.sh darwin-amd64
+#   ./scripts/build-native-bergamot.sh linux-amd64
+#   ./scripts/build-native-bergamot.sh windows-amd64
 
 TARGET="${1:-}"
 if [ -z "$TARGET" ]; then
-  echo "Usage: $0 <android-arm64|ios-arm64|ios-sim-arm64>" >&2
+  echo "Usage: $0 <android-arm64|ios-arm64|ios-sim-arm64|darwin-arm64|darwin-amd64|linux-amd64|windows-amd64>" >&2
   exit 1
 fi
 
@@ -21,8 +28,26 @@ CACHE_DIR="$ROOT_DIR/build/native-bergamot"
 SRC_DIR="$CACHE_DIR/src"
 BUILD_DIR="$CACHE_DIR/build/$TARGET"
 OUT_DIR="$CACHE_DIR/out/$TARGET"
-OUT_LIB="$OUT_DIR/libbergamot_native.a"
 STAMP_FILE="$OUT_DIR/.build-stamp"
+
+case "$TARGET" in
+  android-arm64|ios-arm64|ios-sim-arm64)
+    IS_DESKTOP=0
+    OUT_ARTIFACT="$OUT_DIR/libbergamot_native.a"
+    ;;
+  darwin-arm64|darwin-amd64|linux-amd64)
+    IS_DESKTOP=1
+    OUT_ARTIFACT="$OUT_DIR/meronpan-bergamot"
+    ;;
+  windows-amd64)
+    IS_DESKTOP=1
+    OUT_ARTIFACT="$OUT_DIR/meronpan-bergamot.exe"
+    ;;
+  *)
+    echo "Unsupported target: $TARGET" >&2
+    exit 1
+    ;;
+esac
 
 # Pinned upstream commits
 TRANSLATIONS_REPO="https://github.com/mozilla/translations.git"
@@ -30,7 +55,15 @@ TRANSLATIONS_COMMIT="69c16b73f5e907466799d79e14b8df2241479c41"
 FASTTEXT_REPO="https://github.com/facebookresearch/fastText.git"
 FASTTEXT_COMMIT="1142dc4c4ecbc19cc16eee5cdd28472e689267e6"
 
-PATCH_FILE="$ROOT_DIR/nativebergamot/patches/translations-mobile-arm.patch"
+PATCH_FILE="$ROOT_DIR/nativebergamot/patches/translations-native.patch"
+
+hash_stream() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$@"
+  else
+    shasum -a 256 "$@"
+  fi
+}
 
 # Compute an input stamp so repeated builds skip CMake/Ninja when nothing changed.
 compute_stamp() {
@@ -38,17 +71,18 @@ compute_stamp() {
     echo "target=$TARGET"
     echo "translations=$TRANSLATIONS_COMMIT"
     echo "fasttext=$FASTTEXT_COMMIT"
-    shasum -a 256 \
+    hash_stream \
       "$ROOT_DIR/nativebergamot/bergamot_capi.h" \
       "$ROOT_DIR/nativebergamot/bergamot_capi.cpp" \
       "$ROOT_DIR/nativebergamot/CMakeLists.txt" \
+      "$ROOT_DIR/nativebergamot/helper/main.cpp" \
       "$PATCH_FILE"
-  } | shasum -a 256 | awk '{print $1}'
+  } | hash_stream | awk '{print $1}'
 }
 
 WANT_STAMP="$(compute_stamp)"
-if [ -f "$OUT_LIB" ] && [ -f "$STAMP_FILE" ] && [ "$(cat "$STAMP_FILE")" = "$WANT_STAMP" ]; then
-  echo "build-native-bergamot: $TARGET up to date ($OUT_LIB)"
+if [ -f "$OUT_ARTIFACT" ] && [ -f "$STAMP_FILE" ] && [ "$(cat "$STAMP_FILE")" = "$WANT_STAMP" ]; then
+  echo "build-native-bergamot: $TARGET up to date ($OUT_ARTIFACT)"
   exit 0
 fi
 
@@ -81,21 +115,25 @@ if [ "$(git -C "$SRC_DIR/translations" rev-parse HEAD 2>/dev/null || true)" != "
   git -C "$SRC_DIR/translations" checkout --force "$TRANSLATIONS_COMMIT"
 fi
 
-# Initialize only the 4 submodules needed for ARM inference.
+# Initialize only the submodules needed for ARM + x86_64 native inference.
 git -C "$SRC_DIR/translations" submodule update --init --depth 1 --recursive \
   inference/3rd_party/ssplit-cpp \
   inference/marian-fork/src/3rd_party/sentencepiece \
   inference/marian-fork/src/3rd_party/ruy \
   inference/marian-fork/src/3rd_party/simd_utils
+# intgemm is pinned to a non-HEAD commit, so shallow --depth 1 can fail on fresh clones.
+git -C "$SRC_DIR/translations" submodule update --init --recursive \
+  inference/marian-fork/src/3rd_party/intgemm
 
-# Apply our mobile ARM + mmap patch idempotently.
+# Apply our native patch idempotently.
 if git -C "$SRC_DIR/translations" apply --reverse --check "$PATCH_FILE" 2>/dev/null; then
   true
 elif git -C "$SRC_DIR/translations" apply --check "$PATCH_FILE" 2>/dev/null; then
   git -C "$SRC_DIR/translations" apply "$PATCH_FILE"
 else
-  echo "Error: patch $PATCH_FILE does not apply cleanly to $SRC_DIR/translations" >&2
-  exit 1
+  # If a stale previous patch was applied in a cached checkout, reset inference/ and retry.
+  git -C "$SRC_DIR/translations" checkout -- inference/
+  git -C "$SRC_DIR/translations" apply "$PATCH_FILE"
 fi
 
 if [ ! -d "$SRC_DIR/fastText/.git" ]; then
@@ -139,6 +177,8 @@ case "$TARGET" in
       -DANDROID_ABI=arm64-v8a \
       -DANDROID_PLATFORM=android-21 \
       -DANDROID_STL=c++_static \
+      -DMERONPAN_TARGET_ARM=ON \
+      -DBUILD_HELPER=OFF \
       -DBUILD_ARCH=armv8-a
 
     "$NINJA_BIN" -C "$BUILD_DIR" bergamot_capi
@@ -146,7 +186,7 @@ case "$TARGET" in
     # Merge all static archives into one libbergamot_native.a using an llvm-ar MRI script.
     MRI_FILE="$BUILD_DIR/merge.mri"
     {
-      echo "CREATE $OUT_LIB.tmp"
+      echo "CREATE $OUT_ARTIFACT.tmp"
       find "$BUILD_DIR" -name '*.a' \
         ! -path '*/pcre2/src/pcre2-build/*' \
         ! -name 'libpcre2-posix.a' \
@@ -157,10 +197,10 @@ case "$TARGET" in
       echo "SAVE"
       echo "END"
     } > "$MRI_FILE"
-    rm -f "$OUT_LIB.tmp"
+    rm -f "$OUT_ARTIFACT.tmp"
     "$LLVM_AR" -M < "$MRI_FILE"
-    "$NDK_ROOT/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-strip" -g "$OUT_LIB.tmp"
-    mv "$OUT_LIB.tmp" "$OUT_LIB"
+    "$NDK_ROOT/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-strip" -g "$OUT_ARTIFACT.tmp"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
     ;;
 
   ios-arm64|ios-sim-arm64)
@@ -198,6 +238,8 @@ EOF
 
     "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
       "-DCMAKE_TOOLCHAIN_FILE=$IOS_TOOLCHAIN" \
+      -DMERONPAN_TARGET_ARM=ON \
+      -DBUILD_HELPER=OFF \
       -DBUILD_ARCH="" \
       -DUSE_APPLE_ACCELERATE=OFF \
       -DUSE_RUY_SGEMM=ON
@@ -212,16 +254,76 @@ EOF
       ! -path '*/pcre2/src/pcre2-build/*' \
       ! -name 'libpcre2-posix.a' \
       | sort)
-    rm -f "$OUT_LIB.tmp"
-    xcrun libtool -static -o "$OUT_LIB.tmp" "${LIBS[@]}"
-    mv "$OUT_LIB.tmp" "$OUT_LIB"
+    rm -f "$OUT_ARTIFACT.tmp"
+    xcrun libtool -static -o "$OUT_ARTIFACT.tmp" "${LIBS[@]}"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
     ;;
 
-  *)
-    echo "Unsupported target: $TARGET (want android-arm64, ios-arm64, or ios-sim-arm64)" >&2
-    exit 1
+  darwin-arm64)
+    export MACOSX_DEPLOYMENT_TARGET=15.0
+    export CFLAGS="-arch arm64 -mmacosx-version-min=15.0"
+    MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
+    "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
+      -DCMAKE_OSX_ARCHITECTURES=arm64 \
+      -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+      "-DCMAKE_OSX_SYSROOT=$MACOS_SDK" \
+      -DMERONPAN_TARGET_ARM=ON \
+      -DBUILD_HELPER=ON \
+      -DBUILD_ARCH="" \
+      -DUSE_APPLE_ACCELERATE=OFF \
+      -DUSE_RUY_SGEMM=ON
+
+    "$NINJA_BIN" -C "$BUILD_DIR" meronpan-bergamot
+    cp "$BUILD_DIR/meronpan-bergamot" "$OUT_ARTIFACT.tmp"
+    strip -x "$OUT_ARTIFACT.tmp"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
+    ;;
+
+  darwin-amd64)
+    export MACOSX_DEPLOYMENT_TARGET=15.0
+    export CFLAGS="-arch x86_64 -mmacosx-version-min=15.0"
+    MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
+    "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
+      -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+      -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+      "-DCMAKE_OSX_SYSROOT=$MACOS_SDK" \
+      -DMERONPAN_TARGET_ARM=OFF \
+      -DBUILD_HELPER=ON \
+      -DBUILD_ARCH=x86-64-v2 \
+      -DUSE_APPLE_ACCELERATE=OFF
+
+    "$NINJA_BIN" -C "$BUILD_DIR" meronpan-bergamot
+    cp "$BUILD_DIR/meronpan-bergamot" "$OUT_ARTIFACT.tmp"
+    strip -x "$OUT_ARTIFACT.tmp"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
+    ;;
+
+  linux-amd64)
+    "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
+      -DMERONPAN_TARGET_ARM=OFF \
+      -DBUILD_HELPER=ON \
+      -DBUILD_ARCH=x86-64-v2
+
+    "$NINJA_BIN" -C "$BUILD_DIR" meronpan-bergamot
+    cp "$BUILD_DIR/meronpan-bergamot" "$OUT_ARTIFACT.tmp"
+    strip "$OUT_ARTIFACT.tmp"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
+    ;;
+
+  windows-amd64)
+    # Expects MSVC (cl.exe) on PATH (e.g. via ilammy/msvc-dev-cmd in CI or VS Developer Prompt).
+    "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
+      -DCMAKE_C_COMPILER=cl \
+      -DCMAKE_CXX_COMPILER=cl \
+      -DMERONPAN_TARGET_ARM=OFF \
+      -DBUILD_HELPER=ON \
+      -DBUILD_ARCH=x86-64-v2
+
+    "$NINJA_BIN" -C "$BUILD_DIR" meronpan-bergamot
+    cp "$BUILD_DIR/meronpan-bergamot.exe" "$OUT_ARTIFACT.tmp"
+    mv "$OUT_ARTIFACT.tmp" "$OUT_ARTIFACT"
     ;;
 esac
 
 echo "$WANT_STAMP" > "$STAMP_FILE"
-ls -lh "$OUT_LIB"
+ls -lh "$OUT_ARTIFACT"

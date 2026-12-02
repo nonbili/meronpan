@@ -19,6 +19,7 @@ Section
   SetRegView 64
   SetOutPath $INSTDIR
   File "..\bin\meronpan.exe"
+  File "..\bin\meronpan-bergamot.exe"
   File "MicrosoftEdgeWebview2Setup.exe"
   ExecWait '"$INSTDIR\MicrosoftEdgeWebview2Setup.exe" /silent /install'
   Delete "$INSTDIR\MicrosoftEdgeWebview2Setup.exe"
@@ -34,6 +35,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Meronpan.lnk"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Meronpan"
   Delete "$INSTDIR\meronpan.exe"
+  Delete "$INSTDIR\meronpan-bergamot.exe"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

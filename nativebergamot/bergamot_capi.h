@@ -7,13 +7,24 @@
 extern "C" {
 #endif
 
+#define BERGAMOT_OK 0
+#define BERGAMOT_ERR (-1)
+#define BERGAMOT_ERR_CANCELLED (-2)
+
 typedef struct bergamot_service bergamot_service_t;
 typedef struct bergamot_model bergamot_model_t;
+typedef struct bergamot_cancel bergamot_cancel_t;
 typedef struct fasttext_lid fasttext_lid_t;
 
 /* Service lifecycle (single-threaded BlockingService; caller serializes calls). */
 bergamot_service_t* bergamot_service_new(void);
 void bergamot_service_free(bergamot_service_t* svc);
+
+/* Cooperative cancellation token for bergamot_translate(). Thread-safe trigger/reset. */
+bergamot_cancel_t* bergamot_cancel_new(void);
+void bergamot_cancel_trigger(bergamot_cancel_t* cancel);
+void bergamot_cancel_reset(bergamot_cancel_t* cancel);
+void bergamot_cancel_free(bergamot_cancel_t* cancel);
 
 /*
  * Load a Bergamot translation model from files on disk.
@@ -21,8 +32,9 @@ void bergamot_service_free(bergamot_service_t* svc);
  * - src_vocab_path + trg_vocab_path: split SentencePiece vocabs.
  * - workspace_mb: Marian workspace in MB (e.g., 32 or 64; <= 0 uses default 64).
  * - mini_batch_words: Marian mini-batch-words (e.g., 256 or 512; <= 0 uses 256).
- * - use_mmap: if non-zero, mmap model.bin and lex.bin read-only to keep weight
- *   pages file-backed (reduces dirty RAM / iOS jetsam phys_footprint).
+ * - use_mmap: if non-zero (and supported on this platform), mmap model.bin and
+ *   lex.bin read-only to keep weight pages file-backed (reduces dirty RAM /
+ *   phys_footprint on ARM64).
  * Returns NULL on failure and sets *err_out (free with bergamot_str_free).
  */
 bergamot_model_t* bergamot_model_load(
@@ -42,8 +54,11 @@ void bergamot_model_free(bergamot_model_t* model);
 
 /*
  * Translate count UTF-8 segments using model1 (direct) or model1 -> model2 (pivot).
- * On success returns 0 and allocates *outputs_out (array of count C strings;
- * free with bergamot_strings_free(*outputs_out, count)).
+ * - cancel: optional cancellation token (may be NULL). When triggered from another
+ *   thread, translation stops at the next decoding step or batch boundary and
+ *   returns BERGAMOT_ERR_CANCELLED (-2).
+ * On success returns BERGAMOT_OK (0) and allocates *outputs_out (array of count
+ * C strings; free with bergamot_strings_free(*outputs_out, count)).
  * On failure returns non-zero and sets *err_out (free with bergamot_str_free).
  */
 int bergamot_translate(
@@ -52,6 +67,7 @@ int bergamot_translate(
     bergamot_model_t* model2,
     const char* const* inputs,
     int count,
+    bergamot_cancel_t* cancel,
     char*** outputs_out,
     char** err_out);
 

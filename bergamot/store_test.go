@@ -181,8 +181,6 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 	modelV2 := []byte("fake-bergamot-model-v2-retrained-bytes")
 	lexBytes := []byte("fake-lex-shortlist")
 	vocabBytes := []byte("fake-vocab-spm")
-	bgWasm := []byte("fake-bergamot-wasm")
-	ftWasm := []byte("fake-fasttext-wasm")
 	lidModel := []byte("fake-lid-ftz")
 
 	var mu sync.Mutex
@@ -228,23 +226,12 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 			_, _ = w.Write(gzipBytes(t, lexBytes))
 		case "/models/en-de/vocab.spm.gz":
 			_, _ = w.Write(gzipBytes(t, vocabBytes))
-		case "/rs/buckets/main/collections/translations-wasm/records":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"data": []map[string]any{
-					{"name": bergamotWasmRecordName, "version": bergamotWasmRecordVersion, "attachment": map[string]any{"location": "att/bergamot.wasm", "hash": sha256Hex(bgWasm), "size": len(bgWasm)}},
-					{"name": fasttextWasmRecordName, "version": fasttextWasmRecordVersion, "attachment": map[string]any{"location": "att/fasttext.wasm", "hash": sha256Hex(ftWasm), "size": len(ftWasm)}},
-				},
-			})
 		case "/rs/buckets/main/collections/translations-identification-models/records":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data": []map[string]any{
 					{"name": lidModelRecordName, "version": lidModelRecordVersion, "attachment": map[string]any{"location": "att/lid.ftz", "hash": sha256Hex(lidModel), "size": len(lidModel)}},
 				},
 			})
-		case "/att/bergamot.wasm":
-			_, _ = w.Write(bgWasm)
-		case "/att/fasttext.wasm":
-			_, _ = w.Write(ftWasm)
 		case "/att/lid.ftz":
 			_, _ = w.Write(lidModel)
 		default:
@@ -276,9 +263,7 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 		AttachmentsBaseURL: srv.URL + "/",
 		HTTPClient:         srv.Client(),
 		PinnedRuntimeHashes: &RuntimeHashes{
-			BergamotWasm: sha256Hex(bgWasm),
-			FastTextWasm: sha256Hex(ftWasm),
-			LIDModel:     sha256Hex(lidModel),
+			LIDModel: sha256Hex(lidModel),
 		},
 	})
 
@@ -292,7 +277,7 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EnsureRuntime: %v", err)
 	}
-	if rtProgressCalls == 0 || rt.BergamotWasm == "" {
+	if rtProgressCalls == 0 || rt.LIDModel == "" {
 		t.Fatalf("expected runtime progress and paths, got calls=%d rt=%+v", rtProgressCalls, rt)
 	}
 
@@ -367,19 +352,6 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 	if _, err := offlineStore.EnsurePair(t.Context(), offlineReg.Pairs["en-de"], nil); err != nil {
 		t.Fatalf("offline EnsurePair failed: %v", err)
 	}
-
-	// 6. AssetHandler serves files safely and blocks traversal
-	handler := AssetHandler(offlineStore)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, AssetPrefix+rt.BergamotWasm, nil))
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/wasm" {
-		t.Fatalf("AssetHandler wasm: code=%d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
-	}
-	recTrav := httptest.NewRecorder()
-	handler.ServeHTTP(recTrav, httptest.NewRequest(http.MethodGet, AssetPrefix+"../models.json", nil))
-	if recTrav.Code == http.StatusOK {
-		t.Fatalf("AssetHandler must block path traversal")
-	}
 }
 
 func TestPairsOverviewDiskUsageBreakdown(t *testing.T) {
@@ -407,9 +379,19 @@ func TestPairsOverviewDiskUsageBreakdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PairsOverview: %v", err)
 	}
-	wantRuntime := int64(5000 + 2000 + 3000 + 2)
+	wantRuntime := int64(3000)
 	if !ov.RuntimeDownloaded || ov.RuntimeDiskBytes != wantRuntime {
 		t.Fatalf("RuntimeDownloaded=%v RuntimeDiskBytes=%d, want true/%d", ov.RuntimeDownloaded, ov.RuntimeDiskBytes, wantRuntime)
+	}
+	// Verify CleanupStaleWasmRuntime deletes stale WASM files while preserving lid.176.ftz.
+	store.CleanupStaleWasmRuntime()
+	for _, stale := range []string{"bergamot-translator.wasm", "fasttext_wasm.wasm", "runtime-meta.json"} {
+		if _, err := os.Stat(filepath.Join(rtDir, stale)); !os.IsNotExist(err) {
+			t.Fatalf("expected stale %s to be deleted", stale)
+		}
+	}
+	if ok, sz := store.RuntimeStatus(); !ok || sz != wantRuntime {
+		t.Fatalf("RuntimeStatus after cleanup = (%v, %d), want (true, %d)", ok, sz, wantRuntime)
 	}
 	if ov.ModelsDiskBytes != 11500 {
 		t.Fatalf("ModelsDiskBytes=%d, want 11500", ov.ModelsDiskBytes)
@@ -596,13 +578,8 @@ func TestResumableDownloadsAcrossInterruptions(t *testing.T) {
 
 func TestBundledRuntimeNeverHitsNetworkAndServesFromBundleDir(t *testing.T) {
 	bundleDir := t.TempDir()
-	wasmPayload := []byte("\x00asm-bundled-bergamot")
-	ftPayload := []byte("\x00asm-bundled-fasttext")
 	lidPayload := []byte("bundled-lid-model")
-	_ = os.WriteFile(filepath.Join(bundleDir, "bergamot-translator.wasm"), wasmPayload, 0o644)
-	_ = os.WriteFile(filepath.Join(bundleDir, "fasttext_wasm.wasm"), ftPayload, 0o644)
 	_ = os.WriteFile(filepath.Join(bundleDir, "lid.176.ftz"), lidPayload, 0o644)
-	_ = os.WriteFile(filepath.Join(bundleDir, "runtime-meta.json"), []byte(`{}`), 0o644)
 
 	// Any HTTP call to Remote Settings or Attachments must fail the test.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -629,21 +606,8 @@ func TestBundledRuntimeNeverHitsNetworkAndServesFromBundleDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EnsureRuntime with BundledRuntime failed: %v", err)
 	}
-	if rt.BergamotWasm != "runtime/bergamot-translator.wasm" || rt.FastTextWasm != "runtime/fasttext_wasm.wasm" || rt.LIDModel != "runtime/lid.176.ftz" {
+	if rt.LIDModel != "runtime/lid.176.ftz" {
 		t.Fatalf("unexpected RuntimeFiles: %+v", rt)
-	}
-
-	handler := AssetHandler(store)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, AssetPrefix+rt.BergamotWasm, nil))
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/wasm" || !bytes.Equal(rec.Body.Bytes(), wasmPayload) {
-		t.Fatalf("AssetHandler bundled wasm: code=%d ct=%q len=%d", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
-	}
-
-	recTrav := httptest.NewRecorder()
-	handler.ServeHTTP(recTrav, httptest.NewRequest(http.MethodGet, AssetPrefix+"runtime/../secret", nil))
-	if recTrav.Code == http.StatusOK {
-		t.Fatalf("AssetHandler must block traversal out of BundledRuntimeDir")
 	}
 }
 

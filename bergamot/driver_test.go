@@ -43,10 +43,7 @@ func TestCompositeDriverSelectionOrder(t *testing.T) {
 	store := NewStore(StoreOptions{StateDir: stateDir})
 	rtDir := filepath.Join(store.RootDir(), "runtime")
 	_ = os.MkdirAll(rtDir, 0o700)
-	_ = os.WriteFile(filepath.Join(rtDir, "bergamot-translator.wasm"), []byte("w"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "fasttext_wasm.wasm"), []byte("f"), 0o600)
 	_ = os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), []byte("l"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "runtime-meta.json"), []byte(`{}`), 0o600)
 	_ = os.WriteFile(filepath.Join(store.RootDir(), "models.json"), []byte(sampleModelsFixture), 0o600)
 	verDir := filepath.Join(store.RootDir(), "pairs", "fr-en", "ddd1111111111111")
 	_ = os.MkdirAll(verDir, 0o700)
@@ -55,28 +52,22 @@ func TestCompositeDriverSelectionOrder(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(verDir, "vocab.spm"), []byte("v"), 0o600)
 	_ = os.WriteFile(filepath.Join(verDir, "meta.json"), []byte(`{"pairKey":"fr-en","sourceLanguage":"fr","targetLanguage":"en","architecture":"base-memory","uncompressedHash":"ddd1111111111111","sizeBytes":3}`), 0o600)
 
-	var eng *Engine
-	eng = NewEngine(EngineOptions{
-		Store: store,
-		Emit: func(name string, data any) {
-			if name != "bergamot.job" {
-				return
+	runner := &fakeNativeRunner{
+		detectFn: func(_ context.Context, _, text string) (string, float64, error) {
+			if strings.Contains(text, "日本語") {
+				return "ja", 0.99, nil
 			}
-			job := data.(JobRequest)
-			go func() {
-				if job.Type == "detect" {
-					lang := "fr"
-					if strings.Contains(job.Text, "日本語") {
-						lang = "ja"
-					}
-					eng.CompleteJob(JobReply{JobID: job.JobID, SourceLanguage: lang, Confidence: 0.99})
-					return
-				}
-				eng.CompleteJob(JobReply{JobID: job.JobID, Segments: []string{"BERGAMOT:" + job.Segments[0]}})
-			}()
+			return "fr", 0.99, nil
 		},
+		translateFn: func(_ context.Context, _ []NativeModelSpec, segments []string) ([]string, error) {
+			return []string{"BERGAMOT:" + segments[0]}, nil
+		},
+	}
+	runner.available.Store(true)
+	eng := NewEngine(EngineOptions{
+		Store:  store,
+		Native: runner,
 	})
-	eng.SetWebViewStatus(true, "")
 	defer func() { _ = eng.Close() }()
 
 	fb := &fakeFallbackDriver{
@@ -114,7 +105,7 @@ func TestCompositeDriverSelectionOrder(t *testing.T) {
 	// 3. Privacy invariant: user default="bergamot" when Bergamot is NOT ready ->
 	// ActiveBackend("") == nil, Translate returns ProblemAgentNotFound, NEVER calls cloud agent.
 	userPref = BackendID
-	eng.SetWebViewStatus(false, "no SIMD")
+	runner.available.Store(false)
 	if ref := drv.ActiveBackend(t.Context(), ""); ref != nil {
 		t.Fatalf("expected nil ActiveBackend when default bergamot is unavailable, got %+v", ref)
 	}
@@ -143,7 +134,7 @@ func TestCompositeDriverSelectionOrder(t *testing.T) {
 
 	// 5. Available user default agent (codex) -> ActiveBackend == codex and Translate uses codex.
 	fb.backends[1].Available = true
-	eng.SetWebViewStatus(true, "")
+	runner.available.Store(true)
 	active = drv.ActiveBackend(t.Context(), "")
 	if active == nil || active.ID != "codex" {
 		t.Fatalf("ActiveBackend with user default codex = %+v", active)
@@ -155,7 +146,7 @@ func TestCompositeDriverSelectionOrder(t *testing.T) {
 
 	// 6. No user default, Bergamot unavailable -> ActiveBackend == claude and Translate uses claude.
 	userPref = ""
-	eng.SetWebViewStatus(false, "no SIMD")
+	runner.available.Store(false)
 	active = drv.ActiveBackend(t.Context(), "")
 	if active == nil || active.ID != "claude" {
 		t.Fatalf("ActiveBackend when bergamot unavailable = %+v", active)
@@ -199,30 +190,22 @@ func TestCompositeDriverArgosOnDeviceFallback(t *testing.T) {
 	store := NewStore(StoreOptions{StateDir: stateDir})
 	rtDir := filepath.Join(store.RootDir(), "runtime")
 	_ = os.MkdirAll(rtDir, 0o700)
-	_ = os.WriteFile(filepath.Join(rtDir, "bergamot-translator.wasm"), []byte("w"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "fasttext_wasm.wasm"), []byte("f"), 0o600)
 	_ = os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), []byte("l"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "runtime-meta.json"), []byte(`{}`), 0o600)
 	_ = os.WriteFile(filepath.Join(store.RootDir(), "models.json"), []byte(sampleModelsFixture), 0o600)
 
-	var eng *Engine
-	eng = NewEngine(EngineOptions{
-		Store: store,
-		Emit: func(name string, data any) {
-			if name != "bergamot.job" {
-				return
-			}
-			job := data.(JobRequest)
-			go func() {
-				if job.Type == "detect" {
-					eng.CompleteJob(JobReply{JobID: job.JobID, SourceLanguage: "ja", Confidence: 0.99})
-					return
-				}
-				eng.CompleteJob(JobReply{JobID: job.JobID, Segments: []string{"BERGAMOT:" + job.Segments[0]}})
-			}()
+	runner := &fakeNativeRunner{
+		detectFn: func(_ context.Context, _, _ string) (string, float64, error) {
+			return "ja", 0.99, nil
 		},
+		translateFn: func(_ context.Context, _ []NativeModelSpec, segments []string) ([]string, error) {
+			return []string{"BERGAMOT:" + segments[0]}, nil
+		},
+	}
+	runner.available.Store(true)
+	eng := NewEngine(EngineOptions{
+		Store:  store,
+		Native: runner,
 	})
-	eng.SetWebViewStatus(true, "")
 	defer func() { _ = eng.Close() }()
 
 	argosEng := &fakeArgosEngine{available: true}

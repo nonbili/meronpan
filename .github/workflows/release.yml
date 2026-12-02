@@ -18,18 +18,22 @@ jobs:
         include:
           - os: ubuntu-22.04
             platform: linux/amd64
+            helper_target: linux-amd64
             artifact: meronpan-linux-amd64
             tags: 'gtk3'
           - os: windows-latest
             platform: windows/amd64
+            helper_target: windows-amd64
             artifact: meronpan-windows-amd64
             tags: ''
           - os: macos-15-intel
             platform: darwin/amd64
+            helper_target: darwin-amd64
             artifact: meronpan-darwin-amd64
             tags: ''
           - os: macos-15
             platform: darwin/arm64
+            helper_target: darwin-arm64
             artifact: meronpan-darwin-arm64
             tags: ''
 
@@ -67,11 +71,37 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential \
+            cmake \
+            ninja-build \
             libgtk-3-dev \
             libwebkit2gtk-4.1-dev \
             pkg-config \
             libfuse2 \
             imagemagick
+
+      - name: install macOS CMake and Ninja
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: setup MSVC environment
+        if: startsWith(matrix.os, 'windows')
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: cache native bergamot helper
+        uses: actions/cache@v4
+        with:
+          path: build/native-bergamot
+          key: native-bergamot-${{ matrix.helper_target }}-${{ hashFiles('nativebergamot/**', 'scripts/build-native-bergamot.sh') }}
+          restore-keys: |
+            native-bergamot-${{ matrix.helper_target }}-
+
+      - name: build native bergamot helper
+        shell: bash
+        run: ./scripts/build-native-bergamot.sh "${{ matrix.helper_target }}"
 
       - name: install wails
         shell: bash
@@ -159,6 +189,10 @@ jobs:
               --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" \
               "$APP_PATH/Contents/MacOS/meronpan-apple-translate"
             codesign --force --options runtime --timestamp \
+              --identifier "jp.nonbili.meronpan.bergamot" \
+              --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" \
+              "$APP_PATH/Contents/MacOS/meronpan-bergamot"
+            codesign --force --options runtime --timestamp \
               --entitlements build/darwin/Entitlements.plist \
               --keychain "$KEYCHAIN_PATH" --sign "$SIGNING_IDENTITY" "$APP_PATH"
             codesign --verify --deep --strict --verbose=4 "$APP_PATH"
@@ -208,7 +242,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          tar -C build/bin -czf "dist/${{ matrix.artifact }}.tar.gz" meronpan
+          tar -C build/bin -czf "dist/${{ matrix.artifact }}.tar.gz" meronpan meronpan-bergamot
 
       - name: resize appicon for Linux
         if: startsWith(matrix.os, 'ubuntu')
@@ -236,6 +270,7 @@ jobs:
 
           rm -rf AppDir && mkdir -p AppDir/usr/bin
           cp build/bin/meronpan AppDir/usr/bin/meronpan
+          cp build/bin/meronpan-bergamot AppDir/usr/bin/meronpan-bergamot
           ./linuxdeploy --appdir AppDir \
             --executable AppDir/usr/bin/meronpan \
             --desktop-file build/linux/meronpan.desktop \
@@ -272,7 +307,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          7z a "dist/${{ matrix.artifact }}-portable.zip" ./build/bin/meronpan.exe
+          7z a "dist/${{ matrix.artifact }}-portable.zip" ./build/bin/meronpan.exe ./build/bin/meronpan-bergamot.exe
 
       - name: stage windows installer
         if: startsWith(matrix.os, 'windows')

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,26 +15,6 @@ func (a *App) handleBergamotCommand(command string, payload map[string]any) (any
 	a.mu.RUnlock()
 
 	switch command {
-	case "bergamot.ready":
-		avail, _ := payload["available"].(bool)
-		reason, _ := payload["reason"].(string)
-		if bg != nil {
-			bg.SetWebViewStatus(avail, reason)
-		}
-		return map[string]any{"ok": true}, nil
-
-	case "bergamot.reply":
-		if bg != nil {
-			raw, err := json.Marshal(payload)
-			if err == nil {
-				var reply bergamot.JobReply
-				if json.Unmarshal(raw, &reply) == nil {
-					bg.CompleteJob(reply)
-				}
-			}
-		}
-		return map[string]any{"ok": true}, nil
-
 	case "bergamot.pairs":
 		if bg == nil {
 			return bergamot.PairsOverview{Pairs: []bergamot.PairStatus{}}, nil

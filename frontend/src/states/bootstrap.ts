@@ -1,4 +1,3 @@
-import { configureBergamotForMobile } from "../lib/bergamotBridge";
 import { invoke } from "../lib/bridge";
 import { normalizeI18nLanguage } from "../lib/i18n";
 import { defaultTargetLanguage } from "../lib/languages";
@@ -89,9 +88,7 @@ export async function initializeAppState(): Promise<void> {
   dismissedUpdateVersion$.set(prefs.dismissedUpdateVersion?.trim() || null);
   loadRecentLanguages(prefs.recentSourceLanguages, prefs.recentTargetLanguages);
   const mobile = Boolean(appInfo$.peek()?.mobile);
-  if (mobile) {
-    configureBergamotForMobile();
-  } else {
+  if (!mobile) {
     void loadUpdateStatus();
   }
 

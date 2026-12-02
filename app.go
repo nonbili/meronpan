@@ -123,13 +123,20 @@ type App struct {
 	argosInstallCancel context.CancelFunc
 }
 
+func newDesktopBergamotEngine(store *bergamot.Store) *bergamot.Engine {
+	return bergamot.NewEngine(bergamot.EngineOptions{
+		Store:  store,
+		Native: bergamot.NewNativeRunner(bergamot.NativeOptions{}),
+	})
+}
+
 func NewApp() *App {
 	dir := appStateDir()
 	store := bergamot.NewStore(bergamot.StoreOptions{StateDir: dir})
 	return &App{
 		stateDir: dir,
 		prefs:    loadUIPrefs(dir),
-		bergamot: bergamot.NewEngine(bergamot.EngineOptions{Store: store}),
+		bergamot: newDesktopBergamotEngine(store),
 		inFlight: make(map[string]context.CancelFunc),
 	}
 }
@@ -150,11 +157,7 @@ func (a *App) bindRuntime(show, hide, quit func(), emit func(name string, data a
 	a.hideFn = hide
 	a.quitFn = quit
 	a.emitFn = emit
-	bg := a.bergamot
 	a.mu.Unlock()
-	if bg != nil {
-		bg.SetEmit(a.emit)
-	}
 }
 
 func (a *App) emit(name string, data any) {
@@ -232,12 +235,10 @@ func (a *App) Startup(ctx context.Context) {
 	a.prefs = loadUIPrefs(a.stateDir)
 	if a.bergamot == nil {
 		store := bergamot.NewStore(bergamot.StoreOptions{StateDir: a.stateDir})
-		a.bergamot = bergamot.NewEngine(bergamot.EngineOptions{
-			Store: store,
-			Emit:  a.emit,
-		})
-	} else {
-		a.bergamot.SetEmit(a.emit)
+		a.bergamot = newDesktopBergamotEngine(store)
+	}
+	if store := a.bergamot.Store(); store != nil {
+		store.CleanupStaleWasmRuntime()
 	}
 	if a.argos == nil {
 		a.argos = argos.NewEngine(argos.EngineOptions{

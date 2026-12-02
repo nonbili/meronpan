@@ -12,8 +12,8 @@ import (
 	meronpan "github.com/nonbili/meronpan/server"
 )
 
-// Approximate total size of bergamot-translator.wasm + fasttext_wasm.wasm + lid.176.ftz.
-const approxRuntimeBytes int64 = 4_960_506 + 875_075 + 938_013
+// Approximate size of the fastText language identification model (lid.176.ftz).
+const approxRuntimeBytes int64 = 938_013
 
 // PairStatus summarizes one downloadable on-device language pair for the GUI.
 type PairStatus struct {
@@ -49,8 +49,7 @@ type CheckResult struct {
 	Problem          string       `json:"problem,omitempty"`
 }
 
-// RuntimeStatus reports whether all three runtime files exist on disk and their
-// combined size in bytes.
+// RuntimeStatus reports whether lid.176.ftz exists on disk and its size in bytes.
 func (s *Store) RuntimeStatus() (bool, int64) {
 	if s == nil {
 		return false, 0
@@ -58,17 +57,11 @@ func (s *Store) RuntimeStatus() (bool, int64) {
 	if s.bundledRuntime {
 		return true, 0
 	}
-	rtDir := filepath.Join(s.rootDir, "runtime")
-	names := []string{"bergamot-translator.wasm", "fasttext_wasm.wasm", "lid.176.ftz", "runtime-meta.json"}
-	var total int64
-	for _, n := range names {
-		info, err := os.Stat(filepath.Join(rtDir, n))
-		if err != nil || info.IsDir() || info.Size() == 0 {
-			return false, 0
-		}
-		total += info.Size()
+	info, err := os.Stat(filepath.Join(s.rootDir, "runtime", "lid.176.ftz"))
+	if err != nil || info.IsDir() || info.Size() == 0 {
+		return false, 0
 	}
-	return true, total
+	return true, info.Size()
 }
 
 // IsPairDownloaded reports whether the exact registry version of spec is on disk.
@@ -208,21 +201,9 @@ func (e *Engine) CheckTranslation(ctx context.Context, text, targetLang, knownSo
 	srcLang := CanonicalLang(knownSourceLang)
 	if srcLang == "" {
 		rtFiles := RuntimeFiles{
-			BergamotWasm: "runtime/bergamot-translator.wasm",
-			FastTextWasm: "runtime/fasttext_wasm.wasm",
-			LIDModel:     "runtime/lid.176.ftz",
+			LIDModel: "runtime/lid.176.ftz",
 		}
-		var detected string
-		var err error
-		if e.native != nil {
-			detected, err = e.detectNative(ctx, text, rtFiles)
-		} else {
-			detected, err = e.detectWithRuntime(ctx, text, RuntimeURLs{
-				BergamotWasm: AssetPrefix + rtFiles.BergamotWasm,
-				FastTextWasm: AssetPrefix + rtFiles.FastTextWasm,
-				LIDModel:     AssetPrefix + rtFiles.LIDModel,
-			})
-		}
+		detected, err := e.detectNative(ctx, text, rtFiles)
 		if err != nil {
 			if problem, ok := meronpan.ProblemOf(err); ok {
 				return CheckResult{Problem: string(problem)}

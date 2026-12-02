@@ -1,45 +1,5 @@
-diff --git a/3rd_party/extract-lex b/3rd_party/extract-lex
---- a/3rd_party/extract-lex
-+++ b/3rd_party/extract-lex
-@@ -1 +1 @@
--Subproject commit 42fa605b53f32eaf6c6e0b5677255c21c91b3d49
-+Subproject commit 42fa605b53f32eaf6c6e0b5677255c21c91b3d49-dirty
-diff --git a/3rd_party/fast_align b/3rd_party/fast_align
---- a/3rd_party/fast_align
-+++ b/3rd_party/fast_align
-@@ -1 +1 @@
--Subproject commit cab1e9aac8d3bb02ff5ae58218d8d225a039fa11
-+Subproject commit cab1e9aac8d3bb02ff5ae58218d8d225a039fa11-dirty
-diff --git a/3rd_party/kenlm b/3rd_party/kenlm
-index bbf4fc5..4cb443e 160000
---- a/3rd_party/kenlm
-+++ b/3rd_party/kenlm
-@@ -1 +1 @@
--Subproject commit bbf4fc511266c5d4515047055d7bdec659a6e158
-+Subproject commit 4cb443e60b7bf2c0ddf3c745378f76cb59e254e5-dirty
-diff --git a/3rd_party/marian-dev b/3rd_party/marian-dev
-index e8a1a25..c9f287d 160000
---- a/3rd_party/marian-dev
-+++ b/3rd_party/marian-dev
-@@ -1 +1 @@
--Subproject commit e8a1a2530fb84cbff7383302ebca393e5875c441
-+Subproject commit c9f287db75b4ed27979717ff0cf543000e2e5b2e-dirty
-diff --git a/3rd_party/preprocess b/3rd_party/preprocess
-index 6430731..aeae809 160000
---- a/3rd_party/preprocess
-+++ b/3rd_party/preprocess
-@@ -1 +1 @@
--Subproject commit 64307314b4d5a9a0bd529b5c1036b0710d995eec
-+Subproject commit aeae809938fd2f5fab1b3f87757e26f9558a3e92-dirty
-diff --git a/inference/3rd_party/emsdk b/inference/3rd_party/emsdk
-index 2346baa..f559de0 160000
---- a/inference/3rd_party/emsdk
-+++ b/inference/3rd_party/emsdk
-@@ -1 +1 @@
--Subproject commit 2346baa7bb44a4a0571cc75f1986ab9aaa35aa03
-+Subproject commit f559de0f48344b1b192db65556a227e92248eb57-dirty
 diff --git a/inference/marian-fork/CMakeLists.txt b/inference/marian-fork/CMakeLists.txt
-index e22af91..87d65d5 100644
+index e22af91..50a671e 100644
 --- a/inference/marian-fork/CMakeLists.txt
 +++ b/inference/marian-fork/CMakeLists.txt
 @@ -195,8 +195,10 @@ include(GetVersionFromFile)
@@ -55,6 +15,15 @@ index e22af91..87d65d5 100644
  
  # Note that with CMake MSVC build, the option CMAKE_BUILD_TYPE is automatically derived from the key
  # 'configurationType' in CMakeSettings.json configurations
+@@ -209,7 +211,7 @@ endif()
+ # Set compilation flags
+ if(MSVC)
+ # These are used in src/CMakeLists.txt on a per-target basis
+-  list(APPEND ALL_WARNINGS /WX; /W4;)
++  list(APPEND ALL_WARNINGS /W4;)
+ 
+   # Disabled bogus warnings for CPU intrinsics:
+   # C4310: cast truncates constant value
 @@ -364,7 +366,11 @@ else(MSVC)
                                                --post-js ${CMAKE_SOURCE_DIR}/wasm/post-module.js \
                                                --shell-file ${CMAKE_SOURCE_DIR}/wasm/custom_shell.html")
@@ -110,6 +79,32 @@ index f653e3e..065fb98 100644
      else()
          file(WRITE "${CMAKE_BINARY_DIR}/arch.c" "${archdetect_c_code}")
  
+diff --git a/inference/marian-fork/src/3rd_party/CMakeLists.txt b/inference/marian-fork/src/3rd_party/CMakeLists.txt
+index aca63ef..3ad5bbb 100644
+--- a/inference/marian-fork/src/3rd_party/CMakeLists.txt
++++ b/inference/marian-fork/src/3rd_party/CMakeLists.txt
+@@ -16,15 +16,19 @@ if(USE_INTGEMM)
+   add_subdirectory(./intgemm)
+ endif(USE_INTGEMM)
+ 
+-if(USE_RUY)
++if(USE_RUY OR USE_RUY_SGEMM)
+   set(CPUINFO_BUILD_MOCK_TESTS OFF CACHE BOOL " " FORCE)
+   set(CPUINFO_BUILD_BENCHMARKS OFF CACHE BOOL " " FORCE)
+   set(CPUINFO_BUILD_PKG_CONFIG OFF CACHE BOOL " " FORCE)
+   set(CPUINFO_BUILD_UNIT_TESTS OFF CACHE BOOL " " FORCE)
+   set(CPUINFO_BUILD_TOOLS      OFF CACHE BOOL " " FORCE)
++  if(MSVC)
++    set(CPUINFO_LIBRARY_TYPE "static" CACHE STRING " " FORCE)
++    set(CPUINFO_RUNTIME_TYPE "static" CACHE STRING " " FORCE)
++  endif(MSVC)
+   add_subdirectory(ruy/third_party/cpuinfo EXCLUDE_FROM_ALL)
+   add_subdirectory(ruy EXCLUDE_FROM_ALL)
+-endif(USE_RUY)
++endif(USE_RUY OR USE_RUY_SGEMM)
+ 
+ if(USE_ONNX_SGEMM)
+   add_subdirectory(./onnxjs)
 diff --git a/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp b/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp
 index 3ce38a2..78e3fe0 100644
 --- a/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.cpp
@@ -132,13 +127,6 @@ index 3ce38a2..78e3fe0 100644
              size_t funcNameSize = MAX_FUNCNAME_SIZE;
              char funcName[MAX_FUNCNAME_SIZE]; // working buffer
              const char* ret = abi::__cxa_demangle(beginName, funcName, &funcNameSize, &status);
-diff --git a/inference/marian-fork/src/3rd_party/fbgemm b/inference/marian-fork/src/3rd_party/fbgemm
-index 0e33146..be8a764 160000
---- a/inference/marian-fork/src/3rd_party/fbgemm
-+++ b/inference/marian-fork/src/3rd_party/fbgemm
-@@ -1 +1 @@
--Subproject commit 0e33146d3e7f070c7de9494efef49147a9d20558
-+Subproject commit be8a7641ef6a9c61ed86214f8cea378cbb3339ea-dirty
 diff --git a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp b/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
 index e13d5ce..fa40800 100644
 --- a/inference/marian-fork/src/3rd_party/pathie-cpp/src/path.cpp
@@ -329,6 +317,66 @@ index 218e1df..1dc8d47 100644
  #else
    const size_t GROW = CHUNK * MBYTE;
  #endif
+diff --git a/inference/marian-fork/src/translator/beam_search.cpp b/inference/marian-fork/src/translator/beam_search.cpp
+index 9335c55..b112909 100755
+--- a/inference/marian-fork/src/translator/beam_search.cpp
++++ b/inference/marian-fork/src/translator/beam_search.cpp
+@@ -7,6 +7,19 @@
+ 
+ namespace marian {
+ 
++namespace {
++thread_local const std::atomic<bool>* g_thread_cancel_flag = nullptr;
++}  // namespace
++
++void setThreadCancelFlag(const std::atomic<bool>* flag) {
++  g_thread_cancel_flag = flag;
++}
++
++bool isTranslationCancelled() {
++  return g_thread_cancel_flag != nullptr &&
++         g_thread_cancel_flag->load(std::memory_order_relaxed);
++}
++
+ // combine new expandedPathScores and previous beams into new set of beams
+ Beams BeamSearch::toHyps(const std::vector<unsigned int>& nBestKeys, // [currentDimBatch, beamSize] flattened -> ((batchIdx, beamHypIdx) flattened, word idx) flattened
+                          const std::vector<float>& nBestPathScores,  // [currentDimBatch, beamSize] flattened
+@@ -321,6 +334,9 @@ Histories BeamSearch::search(Ptr<ExpressionGraph> graph, Ptr<data::CorpusBatch>
+   auto prevBatchIdxMap = batchIdxMap; // [origBatchIdx -> currentBatchIdx] but shifted by one time step
+   // main loop over output time steps
+   for (size_t t = 0; ; t++) {
++    if (isTranslationCancelled()) {
++      throw TranslationCancelledException();
++    }
+     ABORT_IF(origDimBatch != beams.size(), "Lost a batch entry??");
+     // determine beam size for next output time step, as max over still-active sentences
+     // E.g. if all batch entries are down from beam 5 to no more than 4 surviving hyps, then
+diff --git a/inference/marian-fork/src/translator/beam_search.h b/inference/marian-fork/src/translator/beam_search.h
+index eabf7b5..449ea81 100644
+--- a/inference/marian-fork/src/translator/beam_search.h
++++ b/inference/marian-fork/src/translator/beam_search.h
+@@ -1,11 +1,21 @@
+ #pragma once
+ 
++#include <atomic>
++#include <stdexcept>
++
+ #include "marian.h"
+ #include "translator/history.h"
+ #include "translator/scorers.h"
+ 
+ namespace marian {
+ 
++struct TranslationCancelledException : public std::runtime_error {
++  TranslationCancelledException() : std::runtime_error("translation cancelled") {}
++};
++
++void setThreadCancelFlag(const std::atomic<bool>* flag);
++bool isTranslationCancelled();
++
+ class BeamSearch {
+ private:
+   Ptr<Options> options_;
 diff --git a/inference/marian-fork/src/translator/scorers.cpp b/inference/marian-fork/src/translator/scorers.cpp
 index 8423e2f..49e1bc9 100644
 --- a/inference/marian-fork/src/translator/scorers.cpp
@@ -433,8 +481,94 @@ index 200793f..d78a167 100644
  };
  
  } // namespace bergamot
+diff --git a/inference/src/translator/response_builder.h b/inference/src/translator/response_builder.h
+index df33035..38a882a 100644
+--- a/inference/src/translator/response_builder.h
++++ b/inference/src/translator/response_builder.h
+@@ -23,10 +23,9 @@ namespace bergamot {
+ /// paragraph).
+ 
+ class ResponseBuilder {
+-#if defined(WASM)
+  public:
+   /// Registers the target language that the response text will be translated into.
+-  /// For WASM builds that support CJK languages, this has an effect on the whitespace
++  /// For builds that support CJK languages, this has an effect on the whitespace
+   /// that may or may not be inserted into the resulting text.
+   void registerTargetLanguage(const std::string& language) {
+     targetLanguage_ = language;
+@@ -36,7 +35,6 @@ class ResponseBuilder {
+  private:
+   /// The target language that the response text will be translated into.
+   std::string targetLanguage_;
+-#endif // defined(WASM)
+ 
+  public:
+   /// @param [in] responseOptions: ResponseOptions, indicating what to include
+@@ -66,9 +64,7 @@ class ResponseBuilder {
+ 
+     // Move source_ into response.
+     response.source = std::move(source_);
+-#if defined(WASM)
+     response.target.registerTargetLanguage(targetLanguage_);
+-#endif // defined(WASM)
+ 
+     // Should be after source is set
+     buildTranslatedText(histories, response);
+diff --git a/inference/src/translator/service.cpp b/inference/src/translator/service.cpp
+index 32cd023..514c0cc 100644
+--- a/inference/src/translator/service.cpp
++++ b/inference/src/translator/service.cpp
+@@ -6,6 +6,7 @@
+ #include "batch.h"
+ #include "byte_array_util.h"
+ #include "definitions.h"
++#include "translator/beam_search.h"
+ 
+ namespace marian {
+ namespace bergamot {
+@@ -73,8 +74,17 @@ std::vector<Response> BlockingService::translateMultipleRaw(std::shared_ptr<Tran
+ 
+   Batch batch;
+   Ptr<TranslationModel> model{nullptr};
+-  while (batchingPool_.generateBatch(model, batch)) {
+-    model->translateBatch(/*deviceId=*/0, batch);
++  try {
++    while (batchingPool_.generateBatch(model, batch)) {
++      if (marian::isTranslationCancelled()) {
++        batchingPool_.clear();
++        throw marian::TranslationCancelledException();
++      }
++      model->translateBatch(/*deviceId=*/0, batch);
++    }
++  } catch (...) {
++    batchingPool_.clear();
++    throw;
+   }
+ 
+   return responses;
+@@ -111,8 +121,17 @@ std::vector<Response> BlockingService::pivotMultiple(std::shared_ptr<Translation
+ 
+   Batch batch;
+   Ptr<TranslationModel> model{nullptr};
+-  while (batchingPool_.generateBatch(model, batch)) {
+-    model->translateBatch(/*deviceId=*/0, batch);
++  try {
++    while (batchingPool_.generateBatch(model, batch)) {
++      if (marian::isTranslationCancelled()) {
++        batchingPool_.clear();
++        throw marian::TranslationCancelledException();
++      }
++      model->translateBatch(/*deviceId=*/0, batch);
++    }
++  } catch (...) {
++    batchingPool_.clear();
++    throw;
+   }
+ 
+   // Combine both sides. They're associated by indices.
 diff --git a/inference/src/translator/translation_model.cpp b/inference/src/translator/translation_model.cpp
-index d447c51..ca795f4 100644
+index d447c51..4b1ecff 100644
 --- a/inference/src/translator/translation_model.cpp
 +++ b/inference/src/translator/translation_model.cpp
 @@ -113,8 +113,18 @@ void TranslationModel::loadBackend(size_t idx) {
@@ -458,3 +592,59 @@ index d447c51..ca795f4 100644
  }
  
  // Make request process is shared between Async and Blocking workflow of translating.
+@@ -126,9 +136,9 @@ Ptr<Request> TranslationModel::makeRequest(size_t requestId, std::string &&sourc
+ 
+   textProcessor_.process(std::move(source), annotatedSource, segments);
+   ResponseBuilder responseBuilder(responseOptions, std::move(annotatedSource), vocabs_, callback, *qualityEstimator_);
+-#if defined(WASM)
+-  responseBuilder.registerTargetLanguage(targetLanguage_);
+-#endif // defined(WASM)
++  if (!targetLanguage_.empty()) {
++    responseBuilder.registerTargetLanguage(targetLanguage_);
++  }
+ 
+   Ptr<Request> request =
+       New<Request>(requestId, /*model=*/*this, std::move(segments), std::move(responseBuilder), cache);
+@@ -142,9 +152,9 @@ Ptr<Request> TranslationModel::makePivotRequest(size_t requestId, AnnotatedText
+ 
+   textProcessor_.processFromAnnotation(previousTarget, segments);
+   ResponseBuilder responseBuilder(responseOptions, std::move(previousTarget), vocabs_, callback, *qualityEstimator_);
+-#if defined(WASM)
+-  responseBuilder.registerTargetLanguage(targetLanguage_);
+-#endif // defined(WASM)
++  if (!targetLanguage_.empty()) {
++    responseBuilder.registerTargetLanguage(targetLanguage_);
++  }
+ 
+   Ptr<Request> request = New<Request>(requestId, *this, std::move(segments), std::move(responseBuilder), cache);
+   return request;
+diff --git a/inference/src/translator/translation_model.h b/inference/src/translator/translation_model.h
+index 19259e5..a9aed28 100644
+--- a/inference/src/translator/translation_model.h
++++ b/inference/src/translator/translation_model.h
+@@ -97,23 +97,23 @@ class TranslationModel {
+   /// Returns a unique-identifier for the model.
+   size_t modelId() const { return modelId_; }
+ 
+-#if defined(WASM)
+  private:
+   /// The target language to be translated into.
+   std::string targetLanguage_;
+ 
+  public:
++#if defined(WASM)
+   /// Registers the source language that the text processor will use for sentence segmentation.
+   void registerSourceLanguage(const std::string& language) {
+     textProcessor_.registerSourceLanguage(language);
+   }
++#endif // defined(WASM)
+ 
+   /// Registers the target language that response-builders will use to determine how whitespace
+   /// should be pieced together in the translated text.
+   void registerTargetLanguage(const std::string& language) {
+     targetLanguage_ = language;
+   }
+-#endif // defined(WASM)
+ 
+  private:
+   size_t modelId_;

@@ -198,10 +198,9 @@ type App struct {
 	inFlight   map[string]context.CancelFunc
 }
 
-func newMobileBergamotEngine(store *bergamot.Store, emit func(name string, data any)) *bergamot.Engine {
+func newMobileBergamotEngine(store *bergamot.Store) *bergamot.Engine {
 	return bergamot.NewEngine(bergamot.EngineOptions{
 		Store: store,
-		Emit:  emit,
 		Native: bergamot.NewNativeRunner(bergamot.NativeOptions{
 			WorkspaceMB:    32,
 			MiniBatchWords: 256,
@@ -224,7 +223,7 @@ func NewApp() *App {
 	return &App{
 		stateDir: dir,
 		prefs:    loadUIPrefs(dir),
-		bergamot: newMobileBergamotEngine(store, nil),
+		bergamot: newMobileBergamotEngine(store),
 		inFlight: make(map[string]context.CancelFunc),
 	}
 }
@@ -251,11 +250,7 @@ func (a *App) bergamotStore() *bergamot.Store {
 func (a *App) bindRuntime(emit func(name string, data any)) {
 	a.mu.Lock()
 	a.emitFn = emit
-	bg := a.bergamot
 	a.mu.Unlock()
-	if bg != nil {
-		bg.SetEmit(a.emit)
-	}
 }
 
 func (a *App) emit(name string, data any) {
@@ -310,9 +305,7 @@ func (a *App) Startup(ctx context.Context) {
 			BundledRuntime:    true,
 			BundledRuntimeDir: mobileBundledRuntimeDir(),
 		})
-		a.bergamot = newMobileBergamotEngine(store, a.emit)
-	} else {
-		a.bergamot.SetEmit(a.emit)
+		a.bergamot = newMobileBergamotEngine(store)
 	}
 	if a.apple == nil {
 		a.apple = newMobileAppleEngine(a.bergamot.DetectLanguage)

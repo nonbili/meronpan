@@ -145,6 +145,32 @@ if (os === "windows") {
   await unlink(resolve(root, `wails_windows_${arch}.syso`));
 }
 
+// Build/stage the native Bergamot helper executable next to the main binary.
+const bergamotHelperName =
+  os === "windows" ? "meronpan-bergamot.exe" : "meronpan-bergamot";
+const ensureBergamotHelper = async (targetOs: string, targetArch: string) => {
+  const target = `${targetOs}-${targetArch}`;
+  const outPath = resolve(
+    root,
+    "build/native-bergamot/out",
+    target,
+    bergamotHelperName,
+  );
+  if (!(await Bun.file(outPath).exists())) {
+    await run(
+      ["bash", resolve(root, "scripts/build-native-bergamot.sh"), target],
+      root,
+      process.env,
+    );
+  }
+  return outPath;
+};
+
+if (os === "linux" || os === "windows") {
+  const helperBuilt = await ensureBergamotHelper(os, arch);
+  await copyFile(helperBuilt, resolve(root, "build/bin", bergamotHelperName));
+}
+
 if (os === "darwin") {
   const bundle = resolve(root, "build/bin/meronpan.app/Contents");
   await mkdir(`${bundle}/MacOS`, { recursive: true });
@@ -196,6 +222,20 @@ if (os === "darwin") {
     await unlink(`${helperOut}-arm64`);
   } else {
     await buildAppleHelper(arch, helperOut);
+  }
+
+  const bergamotOut = `${bundle}/MacOS/${bergamotHelperName}`;
+  if (arch === "universal") {
+    const bgAmd64 = await ensureBergamotHelper("darwin", "amd64");
+    const bgArm64 = await ensureBergamotHelper("darwin", "arm64");
+    await run(
+      ["lipo", "-create", "-output", bergamotOut, bgAmd64, bgArm64],
+      root,
+      process.env,
+    );
+  } else {
+    const bgBuilt = await ensureBergamotHelper("darwin", arch);
+    await copyFile(bgBuilt, bergamotOut);
   }
   await run(
     [

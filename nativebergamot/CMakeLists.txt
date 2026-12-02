@@ -5,8 +5,15 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+if(MSVC)
+  cmake_policy(SET CMP0091 NEW)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 set(TRANSLATIONS_INFERENCE_DIR "" CACHE PATH "Path to mozilla/translations/inference")
 set(FASTTEXT_DIR "" CACHE PATH "Path to facebookresearch/fastText")
+option(BUILD_HELPER "Build standalone meronpan-bergamot helper executable" OFF)
+option(MERONPAN_TARGET_ARM "Target ARM architecture (ruy + simd_utils)" OFF)
 
 if(NOT EXISTS "${TRANSLATIONS_INFERENCE_DIR}/CMakeLists.txt")
   message(FATAL_ERROR "TRANSLATIONS_INFERENCE_DIR must point to mozilla/translations/inference")
@@ -34,10 +41,30 @@ set(SPM_ENABLE_SHARED OFF CACHE BOOL "" FORCE)
 set(SPM_ENABLE_TCMALLOC OFF CACHE BOOL "" FORCE)
 set(RUY_MINIMAL_BUILD ON CACHE BOOL "" FORCE)
 
-# Ensure bergamot-translator-source (added before marian-fork in inference/CMakeLists.txt)
-# gets the same ARM/SIMD definitions as marian-fork.
-add_compile_definitions(ARM FMA SSE)
-add_compile_options(-flax-vector-conversions)
+# Auto-detect ARM if caller did not set MERONPAN_TARGET_ARM explicitly.
+if(NOT MERONPAN_TARGET_ARM)
+  if(CMAKE_OSX_ARCHITECTURES MATCHES "arm64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64|ARM64)")
+    if(NOT CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+      set(MERONPAN_TARGET_ARM ON)
+    endif()
+  endif()
+endif()
+
+if(MERONPAN_TARGET_ARM)
+  # Ensure bergamot-translator-source (added before marian-fork in inference/CMakeLists.txt)
+  # gets the same ARM/SIMD definitions as marian-fork.
+  add_compile_definitions(ARM FMA SSE)
+  if(NOT MSVC)
+    add_compile_options(-flax-vector-conversions)
+  endif()
+else()
+  # x86_64 desktop: real intgemm with runtime CPU dispatch (SSSE3/AVX2/AVX512/VNNI)
+  # plus ruy for float32 SGEMM (no OpenBLAS/MKL/Accelerate dependency).
+  set(USE_INTGEMM ON CACHE BOOL "" FORCE)
+  set(USE_RUY ON CACHE BOOL "" FORCE)
+  set(USE_RUY_SGEMM ON CACHE BOOL "" FORCE)
+  set(USE_APPLE_ACCELERATE OFF CACHE BOOL "" FORCE)
+endif()
 
 add_subdirectory("${TRANSLATIONS_INFERENCE_DIR}" "${CMAKE_BINARY_DIR}/bergamot" EXCLUDE_FROM_ALL)
 
@@ -58,7 +85,11 @@ add_library(fasttext_lid STATIC
   "${FASTTEXT_DIR}/src/vector.cc"
 )
 target_include_directories(fasttext_lid PUBLIC "${FASTTEXT_DIR}/src")
-target_compile_options(fasttext_lid PRIVATE -O3 -ffp-contract=off)
+if(MSVC)
+  target_compile_options(fasttext_lid PRIVATE /O2 /EHsc)
+else()
+  target_compile_options(fasttext_lid PRIVATE -O3 -ffp-contract=off)
+endif()
 
 add_library(bergamot_capi STATIC
   "${CMAKE_CURRENT_SOURCE_DIR}/bergamot_capi.cpp"
@@ -70,4 +101,25 @@ target_include_directories(bergamot_capi
     "${TRANSLATIONS_INFERENCE_DIR}/marian-fork/src"
 )
 target_link_libraries(bergamot_capi PUBLIC bergamot-translator-source fasttext_lid)
-target_compile_options(bergamot_capi PRIVATE -O3 -ffp-contract=off)
+if(MSVC)
+  target_compile_options(bergamot_capi PRIVATE /O2 /EHsc)
+else()
+  target_compile_options(bergamot_capi PRIVATE -O3 -ffp-contract=off)
+endif()
+
+if(BUILD_HELPER)
+  add_executable(meronpan-bergamot
+    "${CMAKE_CURRENT_SOURCE_DIR}/helper/main.cpp"
+  )
+  target_link_libraries(meronpan-bergamot PRIVATE bergamot_capi)
+  if(MSVC)
+    target_compile_options(meronpan-bergamot PRIVATE /O2 /EHsc)
+  else()
+    target_compile_options(meronpan-bergamot PRIVATE -O3)
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
+      # Link libstdc++/libgcc statically so the helper works across Linux distros
+      # (e.g. inside the AppImage) without requiring a newer host libstdc++.
+      target_link_options(meronpan-bergamot PRIVATE -static-libstdc++ -static-libgcc)
+    endif()
+  endif()
+endif()

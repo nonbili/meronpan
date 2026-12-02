@@ -21,12 +21,9 @@ type DownloadLifecycle interface {
 	Begin(label string) (update func(progress, total float64), end func())
 }
 
-// RuntimeFiles holds relative asset paths (served via /bergamot-assets/<rel>)
-// for the verified Bergamot WASM + fastText WASM + LID model on disk.
+// RuntimeFiles holds the relative path for the verified fastText LID model on disk.
 type RuntimeFiles struct {
-	BergamotWasm string `json:"bergamotWasm"`
-	FastTextWasm string `json:"fasttextWasm"`
-	LIDModel     string `json:"lidModel"`
+	LIDModel string `json:"lidModel"`
 }
 
 // PairFiles holds relative asset paths for a downloaded, verified model pair.
@@ -67,12 +64,11 @@ type StoreOptions struct {
 	// DownloadLifecycle optionally wraps network downloads (e.g. Android foreground
 	// service or iOS UIApplication background task).
 	DownloadLifecycle DownloadLifecycle
-	// BundledRuntime indicates the WASM/LID runtime is shipped inside the app
-	// bundle (mobile builds) so EnsureRuntime never downloads executable code.
+	// BundledRuntime indicates the LID model is shipped inside the app bundle
+	// (mobile builds) so EnsureRuntime never downloads it at runtime.
 	BundledRuntime bool
 	// BundledRuntimeDir optionally points to the on-disk directory containing
-	// the bundled runtime files (e.g. iOS .app/bergamot-runtime) so AssetHandler
-	// serves /bergamot-assets/runtime/* directly from the app bundle.
+	// the bundled lid.176.ftz file (e.g. iOS .app/bergamot-runtime).
 	BundledRuntimeDir string
 }
 
@@ -119,9 +115,7 @@ func NewStore(opts StoreOptions) *Store {
 		maxAge = RegistryCacheTTL
 	}
 	pinned := RuntimeHashes{
-		BergamotWasm: DefaultBergamotWasmSHA256,
-		FastTextWasm: DefaultFastTextWasmSHA256,
-		LIDModel:     DefaultLIDModelSHA256,
+		LIDModel: DefaultLIDModelSHA256,
 	}
 	if opts.PinnedRuntimeHashes != nil {
 		pinned = *opts.PinnedRuntimeHashes

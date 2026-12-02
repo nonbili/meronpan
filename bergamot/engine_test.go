@@ -15,16 +15,55 @@ import (
 	meronpan "github.com/nonbili/meronpan/server"
 )
 
-func TestBridgeTranslateCancelAndNotReady(t *testing.T) {
-	// Pre-populate offline store so bridge tests need no network.
+type fakeNativeRunner struct {
+	available   atomic.Bool
+	detectFn    func(ctx context.Context, lidPath, text string) (string, float64, error)
+	translateFn func(ctx context.Context, models []NativeModelSpec, segments []string) ([]string, error)
+	evictCount  atomic.Int32
+	closed      atomic.Bool
+}
+
+func (f *fakeNativeRunner) Available() bool { return f.available.Load() }
+
+func (f *fakeNativeRunner) UnavailableReason() string {
+	if f.available.Load() {
+		return ""
+	}
+	return "helper unavailable"
+}
+
+func (f *fakeNativeRunner) DetectLanguage(ctx context.Context, lidPath, text string) (string, float64, error) {
+	if f.detectFn != nil {
+		return f.detectFn(ctx, lidPath, text)
+	}
+	return "fr", 0.99, nil
+}
+
+func (f *fakeNativeRunner) Translate(ctx context.Context, models []NativeModelSpec, segments []string) ([]string, error) {
+	if f.translateFn != nil {
+		return f.translateFn(ctx, models, segments)
+	}
+	out := make([]string, len(segments))
+	for i, s := range segments {
+		if s == "" {
+			out[i] = ""
+		} else {
+			out[i] = "EN:" + s
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeNativeRunner) EvictModels() { f.evictCount.Add(1) }
+func (f *fakeNativeRunner) Close() error { f.closed.Store(true); return nil }
+
+func TestEngineTranslateCancelAndNotReady(t *testing.T) {
+	// Pre-populate offline store so engine tests need no network.
 	stateDir := t.TempDir()
 	store := NewStore(StoreOptions{StateDir: stateDir})
 	rtDir := filepath.Join(store.RootDir(), "runtime")
 	_ = os.MkdirAll(rtDir, 0o700)
-	_ = os.WriteFile(filepath.Join(rtDir, "bergamot-translator.wasm"), []byte("w"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "fasttext_wasm.wasm"), []byte("f"), 0o600)
 	_ = os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), []byte("l"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "runtime-meta.json"), []byte(`{}`), 0o600)
 	_ = os.WriteFile(filepath.Join(store.RootDir(), "models.json"), []byte(sampleModelsFixture), 0o600)
 
 	verDir := filepath.Join(store.RootDir(), "pairs", "fr-en", "ddd1111111111111")
@@ -34,59 +73,47 @@ func TestBridgeTranslateCancelAndNotReady(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(verDir, "vocab.spm"), []byte("v"), 0o600)
 	_ = os.WriteFile(filepath.Join(verDir, "meta.json"), []byte(`{"pairKey":"fr-en","sourceLanguage":"fr","targetLanguage":"en","architecture":"base-memory","uncompressedHash":"ddd1111111111111","sizeBytes":3}`), 0o600)
 
-	var eng *Engine
-	var cancelEvents atomic.Int32
-	blockTranslate := make(chan struct{})
 	holdTranslate := atomic.Bool{}
-
-	eng = NewEngine(EngineOptions{
-		Store: store,
-		Emit: func(name string, data any) {
-			if name == "bergamot.cancel" {
-				cancelEvents.Add(1)
-				return
+	runner := &fakeNativeRunner{
+		detectFn: func(_ context.Context, _, text string) (string, float64, error) {
+			if strings.Contains(text, "???") {
+				return "", 0, &meronpan.ProblemError{Problem: protocol.ProblemUnknownLanguage}
 			}
-			if name != "bergamot.job" {
-				return
-			}
-			job := data.(JobRequest)
-			go func() {
-				if job.Type == "detect" {
-					if strings.Contains(job.Text, "???") {
-						eng.CompleteJob(JobReply{JobID: job.JobID, Problem: string(protocol.ProblemUnknownLanguage)})
-						return
-					}
-					eng.CompleteJob(JobReply{JobID: job.JobID, SourceLanguage: "fr", Confidence: 0.99})
-					return
-				}
-				if holdTranslate.Load() {
-					<-blockTranslate
-					return
-				}
-				out := make([]string, len(job.Segments))
-				for i, s := range job.Segments {
-					if s == "" {
-						out[i] = ""
-					} else {
-						out[i] = "EN:" + s
-					}
-				}
-				eng.CompleteJob(JobReply{JobID: job.JobID, Segments: out})
-			}()
+			return "fr", 0.99, nil
 		},
+		translateFn: func(ctx context.Context, _ []NativeModelSpec, segments []string) ([]string, error) {
+			if holdTranslate.Load() {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			out := make([]string, len(segments))
+			for i, s := range segments {
+				if s == "" {
+					out[i] = ""
+				} else {
+					out[i] = "EN:" + s
+				}
+			}
+			return out, nil
+		},
+	}
+
+	eng := NewEngine(EngineOptions{
+		Store:  store,
+		Native: runner,
 	})
 	defer func() { _ = eng.Close() }()
 
 	// 1. Not ready -> ProblemAgentNotFound
 	if eng.Available() {
-		t.Fatalf("expected unavailable before SetWebViewStatus")
+		t.Fatalf("expected unavailable when runner reports unavailable")
 	}
 	if _, err := eng.Translate(t.Context(), meronpan.TranslateRequest{Text: "Bonjour", TargetLanguage: "en"}, nil); err == nil {
-		t.Fatalf("expected error when webview not ready")
+		t.Fatalf("expected error when runner not ready")
 	}
 
 	// 2. Ready -> happy path preserves blank lines and rejoins hard wraps
-	eng.SetWebViewStatus(true, "")
+	runner.available.Store(true)
 	res, err := eng.Translate(t.Context(), meronpan.TranslateRequest{
 		Text:           "Bonjour tout le monde\n\nMerci beaucoup.",
 		TargetLanguage: "en",
@@ -114,9 +141,8 @@ func TestBridgeTranslateCancelAndNotReady(t *testing.T) {
 		t.Fatalf("expected ProblemUnknownLanguage, got %v", err)
 	}
 
-	// 5. Cancellation emits bergamot.cancel and exits promptly
+	// 5. Cancellation propagates cleanly
 	holdTranslate.Store(true)
-	defer close(blockTranslate)
 	ctx, cancel := context.WithCancel(t.Context())
 	go func() {
 		time.Sleep(30 * time.Millisecond)
@@ -125,9 +151,6 @@ func TestBridgeTranslateCancelAndNotReady(t *testing.T) {
 	if _, err := eng.Translate(ctx, meronpan.TranslateRequest{Text: "Bonjour", TargetLanguage: "en"}, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
-	if cancelEvents.Load() == 0 {
-		t.Fatalf("expected bergamot.cancel event on cancellation")
-	}
 }
 
 func TestBergamotExplicitSourceLanguageSkipsDetection(t *testing.T) {
@@ -135,10 +158,7 @@ func TestBergamotExplicitSourceLanguageSkipsDetection(t *testing.T) {
 	store := NewStore(StoreOptions{StateDir: stateDir})
 	rtDir := filepath.Join(store.RootDir(), "runtime")
 	_ = os.MkdirAll(rtDir, 0o700)
-	_ = os.WriteFile(filepath.Join(rtDir, "bergamot-translator.wasm"), []byte("w"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "fasttext_wasm.wasm"), []byte("f"), 0o600)
 	_ = os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), []byte("l"), 0o600)
-	_ = os.WriteFile(filepath.Join(rtDir, "runtime-meta.json"), []byte(`{}`), 0o600)
 	_ = os.WriteFile(filepath.Join(store.RootDir(), "models.json"), []byte(sampleModelsFixture), 0o600)
 	verDir := filepath.Join(store.RootDir(), "pairs", "fr-en", "ddd1111111111111")
 	_ = os.MkdirAll(verDir, 0o700)
@@ -149,28 +169,23 @@ func TestBergamotExplicitSourceLanguageSkipsDetection(t *testing.T) {
 
 	var mu sync.Mutex
 	detectCalls := 0
-	var eng *Engine
-	eng = NewEngine(EngineOptions{
-		Store: store,
-		Emit: func(name string, data any) {
-			if name != "bergamot.job" {
-				return
-			}
-			job := data.(JobRequest)
-			go func() {
-				if job.Type == "detect" {
-					mu.Lock()
-					detectCalls++
-					mu.Unlock()
-					// Like fastText on a two-letter word: not confident.
-					eng.CompleteJob(JobReply{JobID: job.JobID, Problem: string(protocol.ProblemUnknownLanguage), Confidence: 0.2})
-					return
-				}
-				eng.CompleteJob(JobReply{JobID: job.JobID, Segments: []string{"EN:" + job.Segments[0]}})
-			}()
+	runner := &fakeNativeRunner{
+		detectFn: func(_ context.Context, _, _ string) (string, float64, error) {
+			mu.Lock()
+			detectCalls++
+			mu.Unlock()
+			return "", 0.2, &meronpan.ProblemError{Problem: protocol.ProblemUnknownLanguage}
 		},
+		translateFn: func(_ context.Context, _ []NativeModelSpec, segments []string) ([]string, error) {
+			return []string{"EN:" + segments[0]}, nil
+		},
+	}
+	runner.available.Store(true)
+
+	eng := NewEngine(EngineOptions{
+		Store:  store,
+		Native: runner,
 	})
-	eng.SetWebViewStatus(true, "")
 	defer func() { _ = eng.Close() }()
 
 	// Without a source language: detection fails -> unknown_language.
@@ -196,7 +211,7 @@ func TestBergamotExplicitSourceLanguageSkipsDetection(t *testing.T) {
 		t.Fatalf("explicit source must skip detection, detect calls = %d", detectCalls)
 	}
 
-	// CheckTranslation honours a known source too (no detect job).
+	// CheckTranslation honours a known source too (no detect call).
 	if got := eng.CheckTranslation(t.Context(), "salut", "en", "fr"); got.Problem != "" || got.SourceLanguage != "fr" {
 		t.Fatalf("check with known source: %+v", got)
 	}

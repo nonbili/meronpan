@@ -20,7 +20,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 	"unsafe"
 
 	"github.com/nonbili/meronpan/protocol"
@@ -31,7 +30,6 @@ const (
 	defaultMobileWorkspaceMB    = 32
 	defaultMobileMiniBatchWords = 256
 	defaultMobileIdleTimeout    = 60 * time.Second
-	nativeLIDMinConfidence      = 0.35
 )
 
 type nativeRunner struct {
@@ -223,7 +221,7 @@ func (r *nativeRunner) loadModelLocked(spec NativeModelSpec) (*C.bergamot_model_
 	return m, nil
 }
 
-func (r *nativeRunner) translateSingleLocked(spec NativeModelSpec, bodies []string) ([]string, error) {
+func (r *nativeRunner) translateSingleLocked(spec NativeModelSpec, bodies []string, cancel *C.bergamot_cancel_t) ([]string, error) {
 	if err := r.ensureServiceLocked(); err != nil {
 		return nil, err
 	}
@@ -262,10 +260,17 @@ func (r *nativeRunner) translateSingleLocked(spec NativeModelSpec, bodies []stri
 		nil,
 		(**C.char)(cInputs),
 		C.int(n),
+		cancel,
 		&cOutputs,
 		&cErr,
 	)
-	if rc != 0 {
+	if rc == C.BERGAMOT_ERR_CANCELLED {
+		if cErr != nil {
+			C.bergamot_str_free(cErr)
+		}
+		return nil, context.Canceled
+	}
+	if rc != C.BERGAMOT_OK {
 		msg := "bergamot_translate failed"
 		if cErr != nil {
 			msg = C.GoString(cErr)
@@ -293,23 +298,8 @@ func (r *nativeRunner) Translate(ctx context.Context, models []NativeModelSpec, 
 		return nil, err
 	}
 
-	// Preserve blank segments and leading indentation verbatim (matches WASM worker).
-	out := make([]string, len(segments))
-	nonEmptyIdx := make([]int, 0, len(segments))
-	leadingWS := make([]string, 0, len(segments))
-	bodies := make([]string, 0, len(segments))
-
-	for i, seg := range segments {
-		if strings.TrimSpace(seg) == "" {
-			out[i] = seg
-			continue
-		}
-		trimmedLeft := strings.TrimLeftFunc(seg, unicode.IsSpace)
-		indent := seg[:len(seg)-len(trimmedLeft)]
-		nonEmptyIdx = append(nonEmptyIdx, i)
-		leadingWS = append(leadingWS, indent)
-		bodies = append(bodies, trimmedLeft)
-	}
+	// Preserve blank segments and leading indentation verbatim.
+	out, nonEmptyIdx, leadingWS, bodies := splitSegmentsForTranslation(segments)
 	if len(bodies) == 0 {
 		return out, nil
 	}
@@ -320,7 +310,25 @@ func (r *nativeRunner) Translate(ctx context.Context, models []NativeModelSpec, 
 	}
 	ch := make(chan result, 1)
 
+	cancelTok := C.bergamot_cancel_new()
+	doneWatch := make(chan struct{})
+	if cancelTok != nil {
+		go func() {
+			select {
+			case <-ctx.Done():
+				C.bergamot_cancel_trigger(cancelTok)
+			case <-doneWatch:
+			}
+		}()
+	}
+
 	go func() {
+		defer func() {
+			close(doneWatch)
+			if cancelTok != nil {
+				C.bergamot_cancel_free(cancelTok)
+			}
+		}()
 		r.mu.Lock()
 		if r.closed {
 			r.mu.Unlock()
@@ -346,7 +354,7 @@ func (r *nativeRunner) Translate(ctx context.Context, models []NativeModelSpec, 
 				ch <- result{err: ctx.Err()}
 				return
 			}
-			next, err := r.translateSingleLocked(spec, cur)
+			next, err := r.translateSingleLocked(spec, cur, cancelTok)
 			if err != nil {
 				ch <- result{err: err}
 				return
@@ -377,22 +385,9 @@ func (r *nativeRunner) DetectLanguage(ctx context.Context, lidModelPath, text st
 	if err := ctx.Err(); err != nil {
 		return "", 0, err
 	}
-	raw := strings.TrimSpace(text)
-	hasLetter := false
-	for _, ru := range raw {
-		if unicode.IsLetter(ru) {
-			hasLetter = true
-			break
-		}
-	}
-	if raw == "" || !hasLetter {
-		return "", 0, &meronpan.ProblemError{Problem: protocol.ProblemUnknownLanguage}
-	}
-
-	// Collapse whitespace runs to a single space and cap at 4096 bytes (matches WASM worker).
-	sample := strings.Join(strings.Fields(raw), " ")
-	if len(sample) > 4096 {
-		sample = sample[:4096]
+	sample, err := prepareLIDSample(text)
+	if err != nil {
+		return "", 0, err
 	}
 
 	type result struct {
