@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nonbili/meronpan/appletranslate"
@@ -197,6 +198,19 @@ type App struct {
 	inFlight   map[string]context.CancelFunc
 }
 
+func newMobileBergamotEngine(store *bergamot.Store, emit func(name string, data any)) *bergamot.Engine {
+	return bergamot.NewEngine(bergamot.EngineOptions{
+		Store: store,
+		Emit:  emit,
+		Native: bergamot.NewNativeRunner(bergamot.NativeOptions{
+			WorkspaceMB:    32,
+			MiniBatchWords: 256,
+			UseMmap:        true,
+			IdleTimeout:    60 * time.Second,
+		}),
+	})
+}
+
 func NewApp() *App {
 	dir := appStateDir()
 	rtDir := mobileBundledRuntimeDir()
@@ -210,8 +224,17 @@ func NewApp() *App {
 	return &App{
 		stateDir: dir,
 		prefs:    loadUIPrefs(dir),
-		bergamot: bergamot.NewEngine(bergamot.EngineOptions{Store: store}),
+		bergamot: newMobileBergamotEngine(store, nil),
 		inFlight: make(map[string]context.CancelFunc),
+	}
+}
+
+func (a *App) evictBergamotModels() {
+	a.mu.RLock()
+	bg := a.bergamot
+	a.mu.RUnlock()
+	if bg != nil {
+		bg.EvictModels()
 	}
 }
 
@@ -287,10 +310,7 @@ func (a *App) Startup(ctx context.Context) {
 			BundledRuntime:    true,
 			BundledRuntimeDir: mobileBundledRuntimeDir(),
 		})
-		a.bergamot = bergamot.NewEngine(bergamot.EngineOptions{
-			Store: store,
-			Emit:  a.emit,
-		})
+		a.bergamot = newMobileBergamotEngine(store, a.emit)
 	} else {
 		a.bergamot.SetEmit(a.emit)
 	}

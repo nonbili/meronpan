@@ -212,11 +212,17 @@ func (e *Engine) CheckTranslation(ctx context.Context, text, targetLang, knownSo
 			FastTextWasm: "runtime/fasttext_wasm.wasm",
 			LIDModel:     "runtime/lid.176.ftz",
 		}
-		detected, err := e.detectWithRuntime(ctx, text, RuntimeURLs{
-			BergamotWasm: AssetPrefix + rtFiles.BergamotWasm,
-			FastTextWasm: AssetPrefix + rtFiles.FastTextWasm,
-			LIDModel:     AssetPrefix + rtFiles.LIDModel,
-		})
+		var detected string
+		var err error
+		if e.native != nil {
+			detected, err = e.detectNative(ctx, text, rtFiles)
+		} else {
+			detected, err = e.detectWithRuntime(ctx, text, RuntimeURLs{
+				BergamotWasm: AssetPrefix + rtFiles.BergamotWasm,
+				FastTextWasm: AssetPrefix + rtFiles.FastTextWasm,
+				LIDModel:     AssetPrefix + rtFiles.LIDModel,
+			})
+		}
 		if err != nil {
 			if problem, ok := meronpan.ProblemOf(err); ok {
 				return CheckResult{Problem: string(problem)}

@@ -73,6 +73,20 @@ func VerifyRuntimeDir(rtDir string, hashes RuntimeHashes) error {
 	return nil
 }
 
+// VerifyLIDOnlyDir verifies that rtDir contains lid.176.ftz matching the
+// expected SHA-256 digest (used by mobile native builds that do not bundle WASM).
+func VerifyLIDOnlyDir(rtDir string, lidHash string) error {
+	p := filepath.Join(rtDir, "lid.176.ftz")
+	got, err := fileSHA256(p)
+	if err != nil {
+		return fmt.Errorf("verify lid.176.ftz: %w", err)
+	}
+	if lidHash == "" || !strings.EqualFold(got, lidHash) {
+		return fmt.Errorf("verify lid.176.ftz: sha256 mismatch: got %s, want %s", got, lidHash)
+	}
+	return nil
+}
+
 // ProgressFunc reports download or translation progress (completed, total).
 type runtimeMeta struct {
 	BergamotHash string `json:"bergamotHash"`

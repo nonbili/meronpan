@@ -132,10 +132,23 @@ func SameLanguage(a, b string) bool {
 	return ca != "" && ca == cb
 }
 
-// ParseRegistry parses Mozilla's models.json document, keeping only models with
-// releaseStatus "Release" or "Release Desktop" (preferring "Release Desktop"
-// when both exist for a pair).
+// ParseRegistry parses Mozilla's models.json document using the current
+// platform's selection policy (desktop vs mobile).
 func ParseRegistry(data []byte, fallbackBaseURL string) (*Registry, error) {
+	return parseRegistryWithPolicy(data, fallbackBaseURL, preferMobileModels)
+}
+
+// ParseRegistryForPlatform parses Mozilla's models.json document with explicit
+// desktop (preferMobile=false) or mobile (preferMobile=true) selection rules.
+//
+// Desktop accepts "Release" and "Release Desktop" (preferring "Release Desktop").
+// Mobile also accepts "Release Android" and prefers base-memory over base when
+// both exist (e.g. zh-en 44 MB mobile vs 60 MB desktop).
+func ParseRegistryForPlatform(data []byte, fallbackBaseURL string, preferMobile bool) (*Registry, error) {
+	return parseRegistryWithPolicy(data, fallbackBaseURL, preferMobile)
+}
+
+func parseRegistryWithPolicy(data []byte, fallbackBaseURL string, preferMobile bool) (*Registry, error) {
 	var raw rawModelsDocument
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse models.json: %w", err)
@@ -153,13 +166,13 @@ func ParseRegistry(data []byte, fallbackBaseURL string) (*Registry, error) {
 		var best *rawModelEntry
 		for i := range entries {
 			e := &entries[i]
-			if !isAcceptedReleaseStatus(e.ReleaseStatus) {
+			if !isAcceptedReleaseStatus(e.ReleaseStatus, preferMobile) {
 				continue
 			}
 			if !hasRequiredModelFiles(e.Files) {
 				continue
 			}
-			if best == nil || (e.ReleaseStatus == "Release Desktop" && best.ReleaseStatus != "Release Desktop") {
+			if best == nil || isBetterModelEntry(e.ReleaseStatus, e.Architecture, best.ReleaseStatus, best.Architecture, preferMobile) {
 				best = e
 			}
 		}
@@ -172,8 +185,7 @@ func ParseRegistry(data []byte, fallbackBaseURL string) (*Registry, error) {
 			continue
 		}
 		key := src + "-" + tgt
-		existing, exists := pairs[key]
-		if exists && existing.ReleaseStatus == "Release Desktop" && best.ReleaseStatus != "Release Desktop" {
+		if existing, exists := pairs[key]; exists && !isBetterModelEntry(best.ReleaseStatus, best.Architecture, existing.ReleaseStatus, existing.Architecture, preferMobile) {
 			continue
 		}
 		pairs[key] = ModelSpec{
@@ -194,8 +206,45 @@ func ParseRegistry(data []byte, fallbackBaseURL string) (*Registry, error) {
 	}, nil
 }
 
-func isAcceptedReleaseStatus(status string) bool {
-	return status == "Release" || status == "Release Desktop"
+func isAcceptedReleaseStatus(status string, preferMobile bool) bool {
+	if status == "Release" || status == "Release Desktop" {
+		return true
+	}
+	return preferMobile && status == "Release Android"
+}
+
+func mobileModelRank(status, arch string) (int, int) {
+	archRank := 0
+	switch arch {
+	case "base-memory":
+		archRank = 3
+	case "tiny":
+		archRank = 2
+	case "base":
+		archRank = 1
+	}
+	statusRank := 0
+	switch status {
+	case "Release Android":
+		statusRank = 3
+	case "Release":
+		statusRank = 2
+	case "Release Desktop":
+		statusRank = 1
+	}
+	return archRank, statusRank
+}
+
+func isBetterModelEntry(candStatus, candArch, curStatus, curArch string, preferMobile bool) bool {
+	if !preferMobile {
+		return candStatus == "Release Desktop" && curStatus != "Release Desktop"
+	}
+	ca, cs := mobileModelRank(candStatus, candArch)
+	ba, bs := mobileModelRank(curStatus, curArch)
+	if ca != ba {
+		return ca > ba
+	}
+	return cs > bs
 }
 
 func hasRequiredModelFiles(f ModelFiles) bool {

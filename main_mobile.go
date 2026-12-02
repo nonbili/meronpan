@@ -6,14 +6,11 @@ import (
 	"context"
 	"embed"
 	"log"
-	"net/http"
 	"os"
 	"runtime"
 	"runtime/debug"
-	"strings"
 	"sync"
 
-	"github.com/nonbili/meronpan/bergamot"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -44,17 +41,7 @@ func runMobileApp() {
 			application.NewService(&desktopService{app: app}),
 		},
 		Assets: application.AssetOptions{
-			Handler: func() http.Handler {
-				staticHandler := application.AssetFileServerFS(assets)
-				bgHandler := bergamot.AssetHandler(app.bergamotStore())
-				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if strings.HasPrefix(r.URL.Path, bergamot.AssetPrefix) {
-						bgHandler.ServeHTTP(w, r)
-						return
-					}
-					staticHandler.ServeHTTP(w, r)
-				})
-			}(),
+			Handler: application.AssetFileServerFS(assets),
 		},
 		OnShutdown: func() {
 			app.Shutdown()
@@ -73,8 +60,8 @@ func runMobileApp() {
 	})
 
 	native.Event.OnApplicationEvent(events.Common.LowMemory, func(_ *application.ApplicationEvent) {
-		native.Event.Emit("bergamot.lowMemory", map[string]any{})
 		go func() {
+			app.evictBergamotModels()
 			runtime.GC()
 			debug.FreeOSMemory()
 		}()

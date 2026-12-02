@@ -30,9 +30,8 @@ import (
 	"unsafe"
 )
 
-// On iOS, Bergamot WASM + fastText LID runtime files are packaged inside
-// <App>.app/bergamot-runtime/ and served directly by bergamot.AssetHandler
-// without copying them into Go heap or Application Support.
+// On iOS, the bundled fastText LID model (lid.176.ftz) is packaged inside
+// <App>.app/bergamot-runtime/ and opened directly from disk by native fastText.
 func mobileBundledRuntimeDir() string {
 	cPath := C.meronpan_ios_bundle_resource_path()
 	if cPath == nil {

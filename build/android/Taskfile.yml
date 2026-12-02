@@ -37,9 +37,15 @@ tasks:
 
   fetch:bergamot:runtime:
     internal: true
-    summary: Fetch and verify pinned Bergamot WASM + LID runtime files for bundling in the APK
+    summary: Fetch and verify pinned fastText LID model (lid.176.ftz) for bundling in the APK
     cmds:
-      - go run ./scripts/fetch-bergamot-runtime -cache build/bergamot-runtime -out build/android/app/src/main/assets/bergamot-runtime
+      - go run ./scripts/fetch-bergamot-runtime -lid-only -cache build/bergamot-runtime -out build/android/app/src/main/assets/bergamot-runtime
+
+  build:native:bergamot:
+    internal: true
+    summary: Build native Bergamot + fastText static library for Android arm64
+    cmds:
+      - ./scripts/build-native-bergamot.sh android-arm64
 
   build:
     summary: Creates a debug build of the application for Android
@@ -47,6 +53,7 @@ tasks:
       - task: common:go:mod:tidy
       - task: generate:android:overlay
       - task: fetch:bergamot:runtime
+      - task: build:native:bergamot
       - task: common:build:frontend
         vars:
           BUILD_FLAGS:
@@ -58,6 +65,7 @@ tasks:
       - task: compile:go:shared
         vars:
           ARCH: '{{.ARCH | default .HOST_ARCH}}'
+          PRODUCTION: '{{.PRODUCTION | default "false"}}'
     vars:
       BUILD_FLAGS: '{{if eq .PRODUCTION "true"}}-tags production,android -trimpath -buildvcs=false -ldflags="-w -s"{{else}}-tags android,debug -buildvcs=false -gcflags=all="-l"{{end}}'
     env:
@@ -110,6 +118,7 @@ tasks:
 
         export CGO_ENABLED=1
         export GOOS=android
+        export CGO_LDFLAGS="${CGO_LDFLAGS:-} -Wl,--gc-sections"
 
         mkdir -p {{.BIN_DIR}}
         mkdir -p build/android/app/src/main/jniLibs/$JNI_DIR

@@ -2,9 +2,11 @@
 
 package main
 
-// On Android, Bergamot WASM + fastText LID runtime files are packaged in the
-// APK's assets/bergamot-runtime/ directory and streamed directly by
-// MainActivity.serveBergamotAsset via AssetManager.open().
+import "path/filepath"
+
+// On Android, MainActivity extracts the bundled lid.176.ftz asset into
+// <filesDir>/meronpan/bergamot/runtime/lid.176.ftz before Go initializes so
+// native fastText can open it directly from disk.
 func mobileBundledRuntimeDir() string {
-	return ""
+	return filepath.Join(appStateDir(), "bergamot", "runtime")
 }

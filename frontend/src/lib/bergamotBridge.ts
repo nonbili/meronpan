@@ -55,25 +55,29 @@ function isLikelyMobileHost(): boolean {
 }
 
 export function configureBergamotForMobile(): void {
+  // Mobile runs Bergamot + fastText natively in Go/C++; shut down any WASM
+  // worker if one was somehow started.
   workerConfig = {
     maxCachedModels: MOBILE_MAX_CACHED_MODELS,
     modelIdleMs: MOBILE_MODEL_IDLE_MS,
   };
   if (activeWorkerRef) {
-    activeWorkerRef.postMessage({ type: "configure", ...workerConfig });
+    activeWorkerRef.terminate();
+    activeWorkerRef = null;
   }
 }
 
 /**
  * Connects Meronpan's Go backend to the Bergamot Web Worker so both GUI and
  * localhost MCP requests can run on-device translation (even while hidden in tray).
+ * On Android and iOS, Bergamot runs natively in-process so no Web Worker is started.
  */
 export function startBergamotBridge(onReady?: () => void): () => void {
   if (isLikelyMobileHost()) {
-    workerConfig = {
-      maxCachedModels: MOBILE_MAX_CACHED_MODELS,
-      modelIdleMs: MOBILE_MODEL_IDLE_MS,
-    };
+    queueMicrotask(() => {
+      onReady?.();
+    });
+    return () => {};
   }
   const support = detectBergamotSupport();
   void invoke("bergamot.ready", support)

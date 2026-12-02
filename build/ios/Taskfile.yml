@@ -37,9 +37,15 @@ tasks:
 
   fetch:bergamot:runtime:
     internal: true
-    summary: Fetch and verify pinned Bergamot WASM + LID runtime files for bundling in the .app
+    summary: Fetch and verify pinned fastText LID model (lid.176.ftz) for bundling in the .app
     cmds:
-      - go run ./scripts/fetch-bergamot-runtime -cache build/bergamot-runtime
+      - go run ./scripts/fetch-bergamot-runtime -lid-only -cache build/bergamot-runtime
+
+  build:native:bergamot:
+    internal: true
+    summary: Build native Bergamot + fastText static library for iOS ({{.IOS_PLATFORM}})
+    cmds:
+      - ./scripts/build-native-bergamot.sh {{if eq .IOS_PLATFORM "device"}}ios-arm64{{else}}ios-sim-arm64{{end}}
 
   # Note: Bindings generation may show CGO warnings for iOS C imports.
   # These warnings are harmless and don't affect the generated bindings,
@@ -50,6 +56,9 @@ tasks:
       - task: generate:ios:overlay
       - task: generate:ios:xcode
       - task: fetch:bergamot:runtime
+      - task: build:native:bergamot
+        vars:
+          IOS_PLATFORM: '{{.IOS_PLATFORM}}'
       - task: common:go:mod:tidy
       - task: common:build:frontend
         vars:
@@ -121,12 +130,14 @@ tasks:
           -O \
           -o "$SWIFT_OBJ" \
           build/ios/AppleTranslateBridge.swift
+        NATIVE_BERGAMOT_LIB="build/native-bergamot/out/{{if eq .IOS_PLATFORM "device"}}ios-arm64{{else}}ios-sim-arm64{{end}}/libbergamot_native.a"
         xcrun -sdk {{.IOS_SDK}} clang \
           -target {{.IOS_TARGET}} \
           -isysroot {{.SDK_PATH}} \
           -L"{{.SWIFT_LIB_DIR}}" \
           -L"{{.SDK_PATH}}/usr/lib/swift" \
           -Xlinker -rpath -Xlinker /usr/lib/swift \
+          -Wl,-dead_strip \
           -framework Foundation -framework UIKit -framework WebKit \
           -framework Security -framework CoreFoundation \
           -framework UniformTypeIdentifiers \
@@ -135,9 +146,9 @@ tasks:
           -framework CoreLocation -framework CoreMotion -framework SystemConfiguration \
           -framework SwiftUI -framework NaturalLanguage \
           -weak_framework Translation \
-          -lresolv \
+          -lresolv -lc++ \
           -o "{{.BIN_DIR}}/{{.APP_NAME | lower}}" \
-          "$MAIN_M" "$SWIFT_OBJ" -Wl,-force_load,"{{.BIN_DIR}}/{{.APP_NAME}}.a"
+          "$MAIN_M" "$SWIFT_OBJ" -Wl,-force_load,"{{.BIN_DIR}}/{{.APP_NAME}}.a" "$NATIVE_BERGAMOT_LIB"
 
   create:app:bundle:
     summary: Creates an iOS `.app` bundle
@@ -154,7 +165,7 @@ tasks:
           --minimum-deployment-target {{.MIN_IOS_VERSION}} \
           build/ios/LaunchScreen.storyboard
       - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.app/bergamot-runtime"
-      - cp build/bergamot-runtime/bergamot/runtime/* "{{.BIN_DIR}}/{{.APP_NAME}}.app/bergamot-runtime/"
+      - cp build/bergamot-runtime/bergamot/runtime/lid.176.ftz "{{.BIN_DIR}}/{{.APP_NAME}}.app/bergamot-runtime/"
       - |
         # Embed the provisioning profile for device builds when provided
         if [ "{{.IOS_PLATFORM}}" = "device" ] && [ -n "{{.PROVISIONING_PROFILE}}" ]; then
@@ -335,7 +346,7 @@ tasks:
           --minimum-deployment-target {{.MIN_IOS_VERSION}} \
           build/ios/LaunchScreen.storyboard
       - mkdir -p "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/bergamot-runtime"
-      - cp build/bergamot-runtime/bergamot/runtime/* "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/bergamot-runtime/"
+      - cp build/bergamot-runtime/bergamot/runtime/lid.176.ftz "{{.BIN_DIR}}/{{.APP_NAME}}.dev.app/bergamot-runtime/"
       - |
         # Compile asset catalog and embed icons for dev bundle
         APP_BUNDLE="{{.BIN_DIR}}/{{.APP_NAME}}.dev.app"

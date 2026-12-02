@@ -75,13 +75,17 @@ type EngineOptions struct {
 	Store      *Store
 	Emit       func(name string, data any)
 	JobTimeout time.Duration
+	// Native optionally executes LID and translation natively in-process
+	// (used on Android and iOS instead of the WebView WASM worker).
+	Native NativeRunner
 }
 
 // Engine coordinates model downloading, language-pair planning, and Go <-> JS
-// Web Worker execution for on-device Bergamot translation.
+// Web Worker (or native mobile) execution for on-device Bergamot translation.
 type Engine struct {
 	store      *Store
 	jobTimeout time.Duration
+	native     NativeRunner
 
 	mu        sync.RWMutex
 	emit      func(name string, data any)
@@ -94,18 +98,26 @@ type Engine struct {
 	nextJob atomic.Uint64
 }
 
-// NewEngine creates a new Bergamot Engine. It starts unavailable until the
-// WebView reports WebAssembly SIMD readiness via SetWebViewStatus.
+// NewEngine creates a new Bergamot Engine. When Native is nil (desktop), it
+// starts unavailable until the WebView reports WebAssembly SIMD readiness via
+// SetWebViewStatus. When Native is non-nil (mobile), it is available immediately.
 func NewEngine(opts EngineOptions) *Engine {
 	timeout := opts.JobTimeout
 	if timeout <= 0 {
 		timeout = defaultJobTimeout
 	}
+	avail := opts.Native != nil
+	reason := "WebView not ready"
+	if avail {
+		reason = ""
+	}
 	return &Engine{
 		store:      opts.Store,
-		emit:       opts.Emit,
 		jobTimeout: timeout,
-		reason:     "WebView not ready",
+		native:     opts.Native,
+		emit:       opts.Emit,
+		available:  avail,
+		reason:     reason,
 		jobs:       make(map[string]chan JobReply),
 	}
 }
@@ -131,11 +143,26 @@ func (e *Engine) SetWebViewStatus(available bool, reason string) {
 	e.mu.Unlock()
 }
 
-// Available reports whether Bergamot can currently execute jobs in the WebView.
+// Available reports whether Bergamot can currently execute jobs.
 func (e *Engine) Available() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	if e.native != nil {
+		return !e.closed
+	}
 	return e.available && !e.closed && e.emit != nil
+}
+
+// IsNative reports whether this Engine uses the in-process native runner.
+func (e *Engine) IsNative() bool {
+	return e != nil && e.native != nil
+}
+
+// EvictModels releases any cached native models (e.g. on mobile LowMemory).
+func (e *Engine) EvictModels() {
+	if e != nil && e.native != nil {
+		e.native.EvictModels()
+	}
 }
 
 // UnavailableReason returns the human-readable reason when Available() is false.
@@ -180,7 +207,7 @@ func (e *Engine) CompleteJob(reply JobReply) {
 	}
 }
 
-// Close cancels all pending worker jobs cleanly.
+// Close cancels all pending worker jobs cleanly and frees native resources.
 func (e *Engine) Close() error {
 	e.mu.Lock()
 	e.closed = true
@@ -196,11 +223,37 @@ func (e *Engine) Close() error {
 		delete(e.jobs, id)
 	}
 	e.jobsMu.Unlock()
+	if e.native != nil {
+		return e.native.Close()
+	}
 	return nil
 }
 
+func (e *Engine) lidModelDiskPath(rtFiles RuntimeFiles) string {
+	if bundled := e.store.BundledRuntimeDir(); bundled != "" {
+		return filepath.Join(bundled, filepath.Base(rtFiles.LIDModel))
+	}
+	return filepath.Join(e.store.RootDir(), filepath.FromSlash(rtFiles.LIDModel))
+}
+
+func (e *Engine) detectNative(ctx context.Context, text string, rtFiles RuntimeFiles) (string, error) {
+	lang, _, err := e.native.DetectLanguage(ctx, e.lidModelDiskPath(rtFiles), text)
+	if err != nil {
+		var pe *meronpan.ProblemError
+		if errors.As(err, &pe) {
+			return "", pe
+		}
+		return "", &meronpan.ProblemError{Problem: protocol.ProblemFailed, Err: err}
+	}
+	srcLang := CanonicalLang(lang)
+	if srcLang == "" {
+		return "", &meronpan.ProblemError{Problem: protocol.ProblemUnknownLanguage}
+	}
+	return srcLang, nil
+}
+
 // DetectLanguage identifies the canonical source language of text using
-// Bergamot's fastText LID worker. Reused by other on-device engines (e.g. Argos).
+// Bergamot's fastText LID engine. Reused by other on-device engines (e.g. Argos, Apple).
 func (e *Engine) DetectLanguage(ctx context.Context, text string) (string, error) {
 	if !e.Available() {
 		return "", &meronpan.ProblemError{
@@ -217,6 +270,9 @@ func (e *Engine) DetectLanguage(ctx context.Context, text string) (string, error
 	rtFiles, err := e.store.EnsureRuntime(ctx, nil)
 	if err != nil {
 		return "", mapDownloadError(ctx, err)
+	}
+	if e.native != nil {
+		return e.detectNative(ctx, text, rtFiles)
 	}
 	return e.detectWithRuntime(ctx, text, RuntimeURLs{
 		BergamotWasm: AssetPrefix + rtFiles.BergamotWasm,
@@ -279,11 +335,15 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		LIDModel:     AssetPrefix + rtFiles.LIDModel,
 	}
 
-	// Step 1: Use the caller's source language, or detect it with fastText LID
-	// inside the worker.
+	// Step 1: Use the caller's source language, or detect it with fastText LID.
 	srcLang := CanonicalLang(req.SourceLanguage)
 	if srcLang == "" {
-		detected, err := e.detectWithRuntime(ctx, req.Text, rtURLs)
+		var detected string
+		if e.native != nil {
+			detected, err = e.detectNative(ctx, req.Text, rtFiles)
+		} else {
+			detected, err = e.detectWithRuntime(ctx, req.Text, rtURLs)
+		}
 		if err != nil {
 			return meronpan.TranslateResult{}, err
 		}
@@ -325,6 +385,8 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 
 	// Step 3: Download/verify each required model in the plan.
 	modelURLs := make([]ModelURLSet, 0, len(plan))
+	nativeModels := make([]NativeModelSpec, 0, len(plan))
+	rootDir := e.store.RootDir()
 	for i, spec := range plan {
 		pf, err := e.store.EnsurePair(ctx, spec, func(done, total float64) {
 			if onProgress != nil && total > 0 {
@@ -336,52 +398,89 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		if err != nil {
 			return meronpan.TranslateResult{}, mapDownloadError(ctx, err)
 		}
-		m := ModelURLSet{
-			PairKey:          pf.PairKey,
-			SourceLanguage:   pf.SourceLanguage,
-			TargetLanguage:   pf.TargetLanguage,
-			Architecture:     pf.Architecture,
-			Model:            AssetPrefix + pf.Model,
-			LexicalShortlist: AssetPrefix + pf.LexicalShortlist,
+		if e.native != nil {
+			nm := NativeModelSpec{
+				PairKey:          pf.PairKey,
+				SourceLanguage:   pf.SourceLanguage,
+				TargetLanguage:   pf.TargetLanguage,
+				Architecture:     pf.Architecture,
+				ModelPath:        filepath.Join(rootDir, filepath.FromSlash(pf.Model)),
+				LexicalShortlist: filepath.Join(rootDir, filepath.FromSlash(pf.LexicalShortlist)),
+			}
+			if pf.Vocab != "" {
+				nm.VocabPath = filepath.Join(rootDir, filepath.FromSlash(pf.Vocab))
+			}
+			if pf.SrcVocab != "" {
+				nm.SrcVocabPath = filepath.Join(rootDir, filepath.FromSlash(pf.SrcVocab))
+			}
+			if pf.TrgVocab != "" {
+				nm.TrgVocabPath = filepath.Join(rootDir, filepath.FromSlash(pf.TrgVocab))
+			}
+			nativeModels = append(nativeModels, nm)
+		} else {
+			m := ModelURLSet{
+				PairKey:          pf.PairKey,
+				SourceLanguage:   pf.SourceLanguage,
+				TargetLanguage:   pf.TargetLanguage,
+				Architecture:     pf.Architecture,
+				Model:            AssetPrefix + pf.Model,
+				LexicalShortlist: AssetPrefix + pf.LexicalShortlist,
+			}
+			if pf.Vocab != "" {
+				m.Vocab = AssetPrefix + pf.Vocab
+			}
+			if pf.SrcVocab != "" {
+				m.SrcVocab = AssetPrefix + pf.SrcVocab
+			}
+			if pf.TrgVocab != "" {
+				m.TrgVocab = AssetPrefix + pf.TrgVocab
+			}
+			modelURLs = append(modelURLs, m)
 		}
-		if pf.Vocab != "" {
-			m.Vocab = AssetPrefix + pf.Vocab
-		}
-		if pf.SrcVocab != "" {
-			m.SrcVocab = AssetPrefix + pf.SrcVocab
-		}
-		if pf.TrgVocab != "" {
-			m.TrgVocab = AssetPrefix + pf.TrgVocab
-		}
-		modelURLs = append(modelURLs, m)
 	}
 
-	// Step 4: Translate pre-segmented text in worker.
+	// Step 4: Translate pre-segmented text (native on mobile, Web Worker on desktop).
 	segments := req.TranslationSegments()
-	trReply, err := e.runJob(ctx, JobRequest{
-		Type:     "translate",
-		Segments: segments,
-		Runtime:  rtURLs,
-		Models:   modelURLs,
-	})
-	if err != nil {
-		return meronpan.TranslateResult{}, err
-	}
-	if trReply.Problem != "" {
-		return meronpan.TranslateResult{}, &meronpan.ProblemError{
-			Problem: protocol.Problem(trReply.Problem),
+	var translatedSegments []string
+	if e.native != nil {
+		translatedSegments, err = e.native.Translate(ctx, nativeModels, segments)
+		if err != nil {
+			var pe *meronpan.ProblemError
+			if errors.As(err, &pe) || errors.Is(err, context.Canceled) {
+				return meronpan.TranslateResult{}, err
+			}
+			return meronpan.TranslateResult{}, &meronpan.ProblemError{
+				Problem: protocol.ProblemFailed,
+				Err:     err,
+			}
 		}
-	}
-	if trReply.Error != "" {
-		return meronpan.TranslateResult{}, &meronpan.ProblemError{
-			Problem: protocol.ProblemFailed,
-			Err:     errors.New(trReply.Error),
+	} else {
+		trReply, err := e.runJob(ctx, JobRequest{
+			Type:     "translate",
+			Segments: segments,
+			Runtime:  rtURLs,
+			Models:   modelURLs,
+		})
+		if err != nil {
+			return meronpan.TranslateResult{}, err
 		}
+		if trReply.Problem != "" {
+			return meronpan.TranslateResult{}, &meronpan.ProblemError{
+				Problem: protocol.Problem(trReply.Problem),
+			}
+		}
+		if trReply.Error != "" {
+			return meronpan.TranslateResult{}, &meronpan.ProblemError{
+				Problem: protocol.ProblemFailed,
+				Err:     errors.New(trReply.Error),
+			}
+		}
+		translatedSegments = trReply.Segments
 	}
-	if len(trReply.Segments) != len(segments) {
+	if len(translatedSegments) != len(segments) {
 		return meronpan.TranslateResult{}, &meronpan.ProblemError{
 			Problem: protocol.ProblemBadOutput,
-			Err:     fmt.Errorf("bergamot returned %d segments, want %d", len(trReply.Segments), len(segments)),
+			Err:     fmt.Errorf("bergamot returned %d segments, want %d", len(translatedSegments), len(segments)),
 		}
 	}
 
@@ -389,7 +488,7 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		onProgress(1.0, 1.0)
 	}
 	return meronpan.TranslateResult{
-		Text:           strings.Join(trReply.Segments, "\n"),
+		Text:           strings.Join(translatedSegments, "\n"),
 		SourceLanguage: srcLang,
 		Backend:        BackendID,
 	}, nil
