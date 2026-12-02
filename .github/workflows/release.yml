@@ -320,6 +320,14 @@ jobs:
             echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
           fi
 
+      - name: prepare release note
+        run: |
+          set -euo pipefail
+          VER=$(jq -r '.info.productVersion' wails.json)
+          sed "s/{VER}/$VER/g" metadata/changelogs/template.txt > note.txt
+          printf '\n' >> note.txt
+          cat metadata/changelogs/v$VER.txt >> note.txt
+
       - name: generate update manifest
         run: |
           set -euo pipefail
@@ -334,5 +342,6 @@ jobs:
         with:
           tag_name: ${{ env.TAG }}
           make_latest: true
+          body_path: note.txt
           generate_release_notes: true
           files: dist/*

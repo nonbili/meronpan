@@ -1,0 +1,5 @@
+| Linux | macOS (x64) | macOS (arm64) | Windows |
+| - | - | - | - |
+| [Download](https://github.com/nonbili/meronpan/releases/download/v{VER}/meronpan-linux-amd64.AppImage) | [Download](https://github.com/nonbili/meronpan/releases/download/v{VER}/meronpan-darwin-amd64.dmg) | [Download](https://github.com/nonbili/meronpan/releases/download/v{VER}/meronpan-darwin-arm64.dmg) | [Download](https://github.com/nonbili/meronpan/releases/download/v{VER}/meronpan-windows-amd64.exe) |
+
+## Changelogs

@@ -1,0 +1,1 @@
+- Let other apps find and recognise a running Meronpan

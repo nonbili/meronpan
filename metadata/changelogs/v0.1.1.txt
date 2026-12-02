@@ -1,0 +1,2 @@
+- Add self-updater
+- Localize Meronpan into 23 languages

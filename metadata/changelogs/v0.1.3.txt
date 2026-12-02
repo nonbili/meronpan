@@ -1,0 +1,3 @@
+- Add Apple Translation as an opt-in on-device engine on macOS 26+
+- Use a monochrome menu bar icon on macOS, with a setting to switch back to colour
+- Use a symbolic tray icon on Linux

@@ -1,0 +1,2 @@
+- Add translation tabs, each keeping its own language pair and text across restarts
+- Reorder translation tabs by dragging, with a context menu for tab actions

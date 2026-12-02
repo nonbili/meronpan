@@ -1,0 +1,1 @@
+- Local translator app and translation MCP server for Meron
