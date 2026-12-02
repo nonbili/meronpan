@@ -7,8 +7,12 @@ import {
   installMockBridge,
 } from "../test-helpers";
 import {
+  activeTabId$,
+  closeTabs,
+  moveTab,
   setAutoTranslateDelayForTests,
   setPersistTabsDelayForTests,
+  tabs$,
 } from "./translation";
 
 afterEach(cleanupAppTests);
@@ -455,5 +459,324 @@ describe("Translation tabs", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(queryByText("Hallo")).toBeNull();
     expect(queryByText("Translating…")).toBeNull();
+  });
+
+  it("reorders tabs, persists new order, updates Ctrl+1..9 mapping, and keeps active tab and in-flight translation intact", async () => {
+    const savedPrefs: any[] = [];
+    const cancelled: string[] = [];
+    let resolveTab1!: (val: any) => void;
+
+    installMockBridge(
+      defaultMockResponses({
+        "prefs.get": () => ({
+          defaultEngine: "",
+          tabs: [
+            {
+              id: "t1",
+              sourceLanguage: "",
+              targetLanguage: "ja",
+              sourceText: "One",
+            },
+            {
+              id: "t2",
+              sourceLanguage: "",
+              targetLanguage: "fr",
+              sourceText: "Two",
+            },
+            {
+              id: "t3",
+              sourceLanguage: "",
+              targetLanguage: "de",
+              sourceText: "Three",
+            },
+          ],
+          activeTabId: "t1",
+          theme: "system",
+        }),
+        "prefs.set": (payload) => {
+          savedPrefs.push(payload);
+          return payload;
+        },
+        "translate.text": () =>
+          new Promise((resolve) => {
+            resolveTab1 = resolve;
+          }),
+        "translate.cancel": (payload) => {
+          cancelled.push(payload.requestId);
+          return { ok: true };
+        },
+      }),
+    );
+
+    const { getAllByRole, getByText } = render(<App />);
+    await waitFor(() => expect(getAllByRole("tab")).toHaveLength(3));
+
+    // Start in-flight translation on t1.
+    fireEvent.click(getByText("Translate"));
+    await waitFor(() => expect(getByText("Cancel")).toBeTruthy());
+
+    // Move t3 before t1: order becomes [t3, t1, t2], active tab stays t1.
+    moveTab("t3", "t1");
+    await waitFor(() => {
+      const labels = getAllByRole("tab").map((el) => el.textContent);
+      expect(labels).toEqual([
+        "Auto → German",
+        "Auto → Japanese",
+        "Auto → French",
+      ]);
+      expect(activeTabId$.peek()).toBe("t1");
+      expect(savedPrefs).toContainEqual({
+        tabs: [
+          {
+            id: "t3",
+            sourceLanguage: "",
+            targetLanguage: "de",
+            sourceText: "Three",
+          },
+          {
+            id: "t1",
+            sourceLanguage: "",
+            targetLanguage: "ja",
+            sourceText: "One",
+          },
+          {
+            id: "t2",
+            sourceLanguage: "",
+            targetLanguage: "fr",
+            sourceText: "Two",
+          },
+        ],
+        activeTabId: "t1",
+      });
+    });
+
+    // In-flight translation on t1 was not cancelled and still lands in t1.
+    expect(cancelled).toHaveLength(0);
+    resolveTab1({ text: "一", sourceLanguage: "en", backend: "claude" });
+    await waitFor(() => expect(getByText("一")).toBeTruthy());
+
+    // Ctrl+1 now switches to the new first tab (t3: Auto → German).
+    fireEvent.keyDown(document, { key: "1", ctrlKey: true });
+    await waitFor(() => {
+      expect(activeTabId$.peek()).toBe("t3");
+      expect(getAllByRole("tab")[0].getAttribute("aria-selected")).toBe("true");
+    });
+  });
+
+  it("duplicates a tab via context menu right after the target, without copying result, and auto-translates on-device", async () => {
+    setAutoTranslateDelayForTests(20);
+    const translateCalls: any[] = [];
+
+    installMockBridge(
+      defaultMockResponses({
+        "prefs.get": () => ({
+          defaultEngine: "",
+          tabs: [
+            {
+              id: "t1",
+              sourceLanguage: "en",
+              targetLanguage: "ja",
+              sourceText: "Hello",
+            },
+            {
+              id: "t2",
+              sourceLanguage: "en",
+              targetLanguage: "fr",
+              sourceText: "World",
+            },
+          ],
+          activeTabId: "t1",
+          theme: "system",
+        }),
+        "translate.backends": () => ({
+          backends: [
+            {
+              id: "bergamot",
+              name: "Firefox Translations (on-device)",
+              available: true,
+              onDevice: true,
+            },
+          ],
+        }),
+        "bergamot.check": () => ({ ready: true, sourceLanguage: "en" }),
+        "translate.text": (payload) => {
+          translateCalls.push(payload);
+          return {
+            text: `tr-${translateCalls.length}`,
+            sourceLanguage: "en",
+            backend: "bergamot",
+          };
+        },
+      }),
+    );
+
+    const { getAllByRole, getByPlaceholderText, getByRole, getByText } = render(
+      <App />,
+    );
+    await waitFor(() => expect(getAllByRole("tab")).toHaveLength(2));
+
+    // Right-click t1 and choose Duplicate tab.
+    fireEvent.contextMenu(getAllByRole("tab")[0], { clientX: 50, clientY: 20 });
+    fireEvent.click(getByRole("menuitem", { name: "Duplicate tab" }));
+
+    await waitFor(() => expect(getAllByRole("tab")).toHaveLength(3));
+    const labels = getAllByRole("tab").map((el) => el.textContent);
+    expect(labels).toEqual([
+      "English → Japanese",
+      "English → Japanese",
+      "English → French",
+    ]);
+    // Duplicate is inserted right after t1 (index 1) and activated with same source text.
+    expect(getAllByRole("tab")[1].getAttribute("aria-selected")).toBe("true");
+    expect(
+      (getByPlaceholderText("Type or paste text…") as HTMLTextAreaElement)
+        .value,
+    ).toBe("Hello");
+    // On-device auto-translate ran for the duplicated tab.
+    await waitFor(() => expect(getByText("tr-1")).toBeTruthy());
+    expect(translateCalls).toHaveLength(1);
+    expect(translateCalls[0].text).toBe("Hello");
+    expect(translateCalls[0].targetLanguage).toBe("ja");
+  });
+
+  it("supports context menu dismissal, disabled states, and bulk close variants with cancellation and active-tab rules", async () => {
+    const cancelled: string[] = [];
+
+    installMockBridge(
+      defaultMockResponses({
+        "prefs.get": () => ({
+          defaultEngine: "",
+          tabs: [
+            {
+              id: "t1",
+              sourceLanguage: "",
+              targetLanguage: "ja",
+              sourceText: "One",
+            },
+            {
+              id: "t2",
+              sourceLanguage: "",
+              targetLanguage: "fr",
+              sourceText: "Two",
+            },
+            {
+              id: "t3",
+              sourceLanguage: "",
+              targetLanguage: "de",
+              sourceText: "Three",
+            },
+            {
+              id: "t4",
+              sourceLanguage: "",
+              targetLanguage: "en",
+              sourceText: "Four",
+            },
+          ],
+          activeTabId: "t1",
+          theme: "system",
+        }),
+        "translate.text": () => new Promise(() => {}),
+        "translate.cancel": (payload) => {
+          cancelled.push(payload.requestId);
+          return { ok: true };
+        },
+      }),
+    );
+
+    const { getAllByRole, getByRole, getByTestId, getByText, queryByRole } =
+      render(<App />);
+    await waitFor(() => expect(getAllByRole("tab")).toHaveLength(4));
+
+    // Dismiss with Escape.
+    fireEvent.contextMenu(getAllByRole("tab")[0], { clientX: 20, clientY: 20 });
+    expect(getByRole("menu")).toBeTruthy();
+    expect(
+      (
+        getByRole("menuitem", {
+          name: "Close tabs to the left",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (
+        getByRole("menuitem", {
+          name: "Close tabs to the right",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(queryByRole("menu")).toBeNull();
+
+    // Dismiss with outside click on overlay.
+    fireEvent.contextMenu(getAllByRole("tab")[3], {
+      clientX: 460,
+      clientY: 20,
+    });
+    expect(
+      (
+        getByRole("menuitem", {
+          name: "Close tabs to the right",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    fireEvent.click(getByTestId("context-menu-overlay"));
+    expect(queryByRole("menu")).toBeNull();
+
+    // Start in-flight translation on active tab t1.
+    fireEvent.click(getByText("Translate"));
+    await waitFor(() => expect(getByText("Cancel")).toBeTruthy());
+
+    // Right-click t2 -> Close tabs to the left (closes active t1, cancels its request, activates t2).
+    fireEvent.contextMenu(getAllByRole("tab")[1], {
+      clientX: 120,
+      clientY: 20,
+    });
+    fireEvent.click(getByRole("menuitem", { name: "Close tabs to the left" }));
+    await waitFor(() => {
+      expect(tabs$.peek().map((t) => t.id)).toEqual(["t2", "t3", "t4"]);
+      expect(activeTabId$.peek()).toBe("t2");
+      expect(cancelled).toHaveLength(1);
+    });
+
+    // Switch to t4 and start an in-flight translation on t4.
+    fireEvent.click(getAllByRole("tab")[2]);
+    await waitFor(() => expect(activeTabId$.peek()).toBe("t4"));
+    fireEvent.click(getByText("Translate"));
+    await waitFor(() => expect(getByText("Cancel")).toBeTruthy());
+
+    // Right-click t3 -> Close tabs to the right (closes active t4, cancels its request, activates t3).
+    fireEvent.contextMenu(getAllByRole("tab")[1], {
+      clientX: 120,
+      clientY: 20,
+    });
+    fireEvent.click(getByRole("menuitem", { name: "Close tabs to the right" }));
+    await waitFor(() => {
+      expect(tabs$.peek().map((t) => t.id)).toEqual(["t2", "t3"]);
+      expect(activeTabId$.peek()).toBe("t3");
+      expect(cancelled).toHaveLength(2);
+    });
+
+    // Right-click t2 -> Close other tabs (closes active t3, activates t2).
+    fireEvent.contextMenu(getAllByRole("tab")[0], { clientX: 40, clientY: 20 });
+    fireEvent.click(getByRole("menuitem", { name: "Close other tabs" }));
+    await waitFor(() => {
+      expect(tabs$.peek().map((t) => t.id)).toEqual(["t2"]);
+      expect(activeTabId$.peek()).toBe("t2");
+    });
+
+    // Single remaining tab: all close actions are disabled, and closeTabs refuses to empty the list.
+    fireEvent.contextMenu(getAllByRole("tab")[0], { clientX: 40, clientY: 20 });
+    for (const label of [
+      "Close tab",
+      "Close other tabs",
+      "Close tabs to the left",
+      "Close tabs to the right",
+    ]) {
+      expect(
+        (getByRole("menuitem", { name: label }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+    }
+    closeTabs(["t2"]);
+    expect(tabs$.peek().map((t) => t.id)).toEqual(["t2"]);
   });
 });

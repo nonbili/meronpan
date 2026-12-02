@@ -79,3 +79,9 @@
     scrollbar-color: var(--mp-border) transparent;
   }
 }
+
+@layer components {
+  .menu-surface {
+    @apply rounded-xl border border-border bg-surface p-1 text-primary shadow-2xl;
+  }
+}
