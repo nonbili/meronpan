@@ -129,23 +129,8 @@ async function build(targetArch: string, output: string) {
   );
 }
 
-if (arch === "universal" && os === "darwin") {
-  await build("amd64", `${binary}-amd64`);
-  await build("arm64", `${binary}-arm64`);
-  await run(
-    ["lipo", "-create", "-output", binary, `${binary}-amd64`, `${binary}-arm64`],
-    root,
-    process.env,
-  );
-} else {
-  await build(arch, binary);
-}
-
-if (os === "windows") {
-  await unlink(resolve(root, `wails_windows_${arch}.syso`));
-}
-
-// Build/stage the native Bergamot helper executable next to the main binary.
+// The native Bergamot helper: bundled inside Meronpan.app on macOS, embedded
+// into the binary on Linux and Windows (see bergamot/helper_embed_*.go).
 const bergamotHelperName =
   os === "windows" ? "meronpan-bergamot.exe" : "meronpan-bergamot";
 const ensureBergamotHelper = async (targetOs: string, targetArch: string) => {
@@ -166,9 +151,32 @@ const ensureBergamotHelper = async (targetOs: string, targetArch: string) => {
   return outPath;
 };
 
+// Embed the helper so single-file installs and self-updates always carry the
+// matching engine.
 if (os === "linux" || os === "windows") {
   const helperBuilt = await ensureBergamotHelper(os, arch);
-  await copyFile(helperBuilt, resolve(root, "build/bin", bergamotHelperName));
+  await mkdir(resolve(root, "bergamot/helperbin"), { recursive: true });
+  await copyFile(
+    helperBuilt,
+    resolve(root, "bergamot/helperbin", bergamotHelperName),
+  );
+  tags.add("embedhelper");
+}
+
+if (arch === "universal" && os === "darwin") {
+  await build("amd64", `${binary}-amd64`);
+  await build("arm64", `${binary}-arm64`);
+  await run(
+    ["lipo", "-create", "-output", binary, `${binary}-amd64`, `${binary}-arm64`],
+    root,
+    process.env,
+  );
+} else {
+  await build(arch, binary);
+}
+
+if (os === "windows") {
+  await unlink(resolve(root, `wails_windows_${arch}.syso`));
 }
 
 if (os === "darwin") {

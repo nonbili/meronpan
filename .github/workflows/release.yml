@@ -242,7 +242,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          tar -C build/bin -czf "dist/${{ matrix.artifact }}.tar.gz" meronpan meronpan-bergamot
+          tar -C build/bin -czf "dist/${{ matrix.artifact }}.tar.gz" meronpan
 
       - name: resize appicon for Linux
         if: startsWith(matrix.os, 'ubuntu')
@@ -270,7 +270,6 @@ jobs:
 
           rm -rf AppDir && mkdir -p AppDir/usr/bin
           cp build/bin/meronpan AppDir/usr/bin/meronpan
-          cp build/bin/meronpan-bergamot AppDir/usr/bin/meronpan-bergamot
           ./linuxdeploy --appdir AppDir \
             --executable AppDir/usr/bin/meronpan \
             --desktop-file build/linux/meronpan.desktop \
@@ -307,7 +306,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          7z a "dist/${{ matrix.artifact }}-portable.zip" ./build/bin/meronpan.exe ./build/bin/meronpan-bergamot.exe
+          7z a "dist/${{ matrix.artifact }}-portable.zip" ./build/bin/meronpan.exe
 
       - name: stage windows installer
         if: startsWith(matrix.os, 'windows')

@@ -26,3 +26,4 @@ wails_windows_*.syso
 /build/bergamot-runtime/
 /build/native-bergamot/
 /build/ios/xcode/
+/bergamot/helperbin/

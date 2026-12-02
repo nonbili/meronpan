@@ -19,7 +19,9 @@ Section
   SetRegView 64
   SetOutPath $INSTDIR
   File "..\bin\meronpan.exe"
-  File "..\bin\meronpan-bergamot.exe"
+  ; The translation helper is embedded in meronpan.exe since 0.1.7; remove the
+  ; separate copy that 0.1.5 and 0.1.6 installed.
+  Delete "$INSTDIR\meronpan-bergamot.exe"
   File "MicrosoftEdgeWebview2Setup.exe"
   ExecWait '"$INSTDIR\MicrosoftEdgeWebview2Setup.exe" /silent /install'
   Delete "$INSTDIR\MicrosoftEdgeWebview2Setup.exe"

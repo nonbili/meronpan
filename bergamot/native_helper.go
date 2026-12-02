@@ -108,7 +108,7 @@ func (r *helperRunner) Available() bool {
 	if closed {
 		return false
 	}
-	if r.workerCommand != nil {
+	if r.workerCommand != nil || hasEmbeddedHelper() {
 		return true
 	}
 	return r.resolveHelperPath() != ""
@@ -121,7 +121,7 @@ func (r *helperRunner) UnavailableReason() string {
 	if closed {
 		return "bergamot engine closed"
 	}
-	if r.workerCommand != nil || r.resolveHelperPath() != "" {
+	if r.workerCommand != nil || hasEmbeddedHelper() || r.resolveHelperPath() != "" {
 		return ""
 	}
 	return "bergamot helper binary not found"
@@ -149,6 +149,38 @@ func (r *helperRunner) resolveHelperPath() string {
 		}
 	}
 	return ""
+}
+
+func (r *helperRunner) overridePath() string {
+	for _, p := range []string{r.helperPath, strings.TrimSpace(os.Getenv(HelperEnvVar))} {
+		if p != "" && isExecutableFile(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+// launchPath picks the helper to run: an explicit override, else the helper
+// embedded in this binary (always the matching version), else one installed
+// next to the binary.
+func (r *helperRunner) launchPath() (string, error) {
+	if p := r.overridePath(); p != "" {
+		return p, nil
+	}
+	if hasEmbeddedHelper() {
+		p, err := embeddedHelperPath()
+		if err == nil {
+			return p, nil
+		}
+		if alt := r.resolveHelperPath(); alt != "" {
+			return alt, nil
+		}
+		return "", fmt.Errorf("prepare bergamot helper: %w", err)
+	}
+	if p := r.resolveHelperPath(); p != "" {
+		return p, nil
+	}
+	return "", errors.New("bergamot helper binary not found")
 }
 
 func isExecutableFile(path string) bool {
@@ -209,9 +241,9 @@ func (r *helperRunner) ensureWorkerLocked() error {
 	if r.workerCommand != nil {
 		name, args = r.workerCommand()
 	} else {
-		path := r.resolveHelperPath()
-		if path == "" {
-			return errors.New("bergamot helper binary not found")
+		path, err := r.launchPath()
+		if err != nil {
+			return err
 		}
 		name = path
 	}
