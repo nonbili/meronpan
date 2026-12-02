@@ -219,7 +219,7 @@ export function UpdateSection() {
         )}
 
         {error && (
-          <p className="mt-2 break-words text-[11px] leading-4 text-danger">
+          <p className="mt-2 break-words text-[11px] leading-4 text-danger select-text">
             {error}
           </p>
         )}

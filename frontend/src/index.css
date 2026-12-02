@@ -74,6 +74,20 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* App chrome is not selectable, like a native app. What people may want to
+     copy opts back in with `select-text`: typed and translated text, error
+     messages and the MCP URL. */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--mp-border) transparent;

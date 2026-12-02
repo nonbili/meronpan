@@ -141,7 +141,7 @@ export function ConnectedAppsSection() {
       {activePortError ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger"
+          className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger select-text"
         >
           <AlertCircle size={14} className="mt-0.5 shrink-0" />
           <span>{activePortError}</span>
@@ -149,7 +149,7 @@ export function ConnectedAppsSection() {
       ) : mcpStatus?.running ? (
         <div className="flex items-center gap-1.5 text-[11px] text-secondary">
           <CheckCircle2 size={12} className="text-accent shrink-0" />
-          <span className="font-mono" dir="ltr">
+          <span className="font-mono select-text" dir="ltr">
             {t("settings.portRunning", {
               url: mcpStatus.url,
             })}

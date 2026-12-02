@@ -267,7 +267,7 @@ export function StatusLine() {
       {showMcpError && (
         <div
           data-testid="mcp-error-line"
-          className="flex items-center gap-1.5 px-4 py-1.5 text-xs text-danger"
+          className="flex items-center gap-1.5 px-4 py-1.5 text-xs text-danger select-text"
         >
           <span>
             {t("app.mcpUnavailable", {

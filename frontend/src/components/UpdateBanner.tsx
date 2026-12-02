@@ -28,7 +28,9 @@ export function UpdateBanner() {
         className="flex shrink-0 items-center justify-center gap-2 border-b border-danger-border bg-danger-bg px-3 py-1.5 text-xs font-medium text-danger"
       >
         <AlertCircle size={13} className="shrink-0" />
-        <span className="min-w-0 truncate">{status.installError}</span>
+        <span className="min-w-0 truncate select-text">
+          {status.installError}
+        </span>
         <button
           type="button"
           onClick={openSettings}

@@ -109,7 +109,7 @@ export function OnDeviceLanguagesSection() {
       {pairError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger"
+          className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-3 py-2 text-xs text-danger select-text"
         >
           <AlertCircle size={14} className="mt-0.5 shrink-0" />
           <span>{pairError}</span>
