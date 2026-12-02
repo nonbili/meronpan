@@ -38,7 +38,7 @@ func TestPolicyKitUpdateAtomicReplacement(t *testing.T) {
 	}
 	defer old.Close()
 	before, _ := old.Stat()
-	if err := installWithPolicyKit(payload, target); err != nil {
+	if err := installWithPolicyKit(payload, "", target); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(target)
@@ -56,6 +56,52 @@ func TestPolicyKitUpdateAtomicReplacement(t *testing.T) {
 		t.Fatalf("ownership or permissions changed: %v", after)
 	}
 	assertNoLeftovers(t, dir, filepath.Base(target))
+}
+
+func TestPolicyKitUpdateInstallsHelper(t *testing.T) {
+	fakePolicyKit(t, "shift\nexec \"$@\"\n")
+	dir := t.TempDir()
+	target := filepath.Join(dir, "meronpan")
+	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload := filepath.Join(t.TempDir(), "payload")
+	helper := filepath.Join(t.TempDir(), "helper")
+	if err := os.WriteFile(payload, []byte("new binary\x00\xff"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(helper, []byte("new helper\n\x00"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := installWithPolicyKit(payload, helper, target); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"meronpan": "new binary\x00\xff", "meronpan-bergamot": "new helper\n\x00"} {
+		got, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	assertNoLeftovers(t, dir, "meronpan", "meronpan-bergamot")
+}
+
+func TestPolicyKitUpdateRejectsTruncatedPayload(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "meronpan")
+	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Claim more bytes than arrive: nothing may be moved into place.
+	cmd := exec.Command("/bin/sh", "-c", policyKitUpdateScript, "meronpan-update", target, "10", "8")
+	cmd.Stdin = strings.NewReader("helper!!binary")
+	if output, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(output), "incomplete") {
+		t.Fatalf("error = %v, output = %q; want incomplete payload", err, output)
+	}
+	got, _ := os.ReadFile(target)
+	if string(got) != "old binary" {
+		t.Fatalf("target modified: %q", got)
+	}
+	assertNoLeftovers(t, dir, "meronpan")
 }
 
 func TestPolicyKitUpdateAuthorizationFailures(t *testing.T) {
@@ -77,7 +123,7 @@ func TestPolicyKitUpdateAuthorizationFailures(t *testing.T) {
 			if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			err := installWithPolicyKit("/dev/null", target)
+			err := installWithPolicyKit("/dev/null", "", target)
 			if err == nil || !strings.Contains(err.Error(), tc.message) {
 				t.Fatalf("error = %v, want %q", err, tc.message)
 			}
@@ -100,7 +146,7 @@ func TestPolicyKitUpdateRejectsSymlink(t *testing.T) {
 	if err := os.Symlink(real, target); err != nil {
 		t.Fatal(err)
 	}
-	if err := installWithPolicyKit("/dev/null", target); err == nil {
+	if err := installWithPolicyKit("/dev/null", "", target); err == nil {
 		t.Fatal("expected symlink rejection")
 	}
 	got, _ := os.ReadFile(real)
@@ -119,7 +165,7 @@ func TestPolicyKitHelperReservesAuthorizationExitCodes(t *testing.T) {
 				t.Fatal(err)
 			}
 			script := strings.Replace(policyKitUpdateScript, `cat > "$staging"`, "exit "+strconv.Itoa(status), 1)
-			cmd := exec.Command("/bin/sh", "-c", script, "meronpan-update", target)
+			cmd := exec.Command("/bin/sh", "-c", script, "meronpan-update", target, "0")
 			output, err := cmd.CombinedOutput()
 			exit, ok := err.(*exec.ExitError)
 			if !ok || exit.ExitCode() != 1 {

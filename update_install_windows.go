@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,12 @@ import (
 const (
 	oldExeSuffix   = ".old"
 	createNoWindow = 0x08000000
+	// bergamotHelperExe is the native translation helper shipped next to
+	// meronpan.exe in the portable zip.
+	bergamotHelperExe = "meronpan-bergamot.exe"
 )
+
+var errNotInArchive = errors.New("not found in the downloaded archive")
 
 func applyUpdate(channel updateChannel, payload, stateDir string, relaunchArgs []string) error {
 	switch channel.Kind {
@@ -143,14 +149,49 @@ func replacePortableExe(archive, exe, stateDir string, relaunchArgs []string) er
 		return err
 	}
 
+	// Install the translation helper first, so the relaunched app finds a
+	// matching one. Older archives without it leave the installed one alone.
+	helper := filepath.Join(parent, bergamotHelperExe)
+	helperStaging := filepath.Join(parent, fmt.Sprintf(".meronpan-bergamot-update-%d.exe", os.Getpid()))
+	_ = os.Remove(helperStaging)
+	restoreHelper := func() {}
+	switch err := extractExeFromZip(archive, bergamotHelperExe, helperStaging); {
+	case err == nil:
+		previousHelper := helper + oldExeSuffix
+		_ = os.Remove(previousHelper)
+		hadHelper := os.Rename(helper, previousHelper) == nil
+		if err := os.Rename(helperStaging, helper); err != nil {
+			if hadHelper {
+				_ = os.Rename(previousHelper, helper)
+			}
+			_ = os.Remove(helperStaging)
+			_ = os.Remove(staging)
+			return fmt.Errorf("update: could not install %s: %w", bergamotHelperExe, err)
+		}
+		restoreHelper = func() {
+			_ = os.Remove(helper)
+			if hadHelper {
+				_ = os.Rename(previousHelper, helper)
+			}
+		}
+	case errors.Is(err, errNotInArchive):
+		_ = os.Remove(helperStaging)
+	default:
+		_ = os.Remove(helperStaging)
+		_ = os.Remove(staging)
+		return err
+	}
+
 	previous := exe + oldExeSuffix
 	_ = os.Remove(previous)
 	if err := os.Rename(exe, previous); err != nil {
+		restoreHelper()
 		_ = os.Remove(staging)
 		return fmt.Errorf("update: could not move the old executable aside: %w", err)
 	}
 	if err := os.Rename(staging, exe); err != nil {
 		_ = os.Rename(previous, exe)
+		restoreHelper()
 		_ = os.Remove(staging)
 		return fmt.Errorf("update: could not move the new executable into place: %w", err)
 	}
@@ -183,7 +224,7 @@ func extractExeFromZip(archive, name, dest string) error {
 		}
 		return out.Close()
 	}
-	return fmt.Errorf("update: %s not found in the downloaded archive", name)
+	return fmt.Errorf("update: %s %w", name, errNotInArchive)
 }
 
 func sweepReplacedExecutable() {
@@ -192,4 +233,5 @@ func sweepReplacedExecutable() {
 		return
 	}
 	_ = os.Remove(exe + oldExeSuffix)
+	_ = os.Remove(filepath.Join(filepath.Dir(exe), bergamotHelperExe+oldExeSuffix))
 }

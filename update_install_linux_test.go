@@ -99,6 +99,61 @@ func TestReplaceTargetTarball(t *testing.T) {
 	assertNoLeftovers(t, dir, "meronpan")
 }
 
+func TestReplaceTargetTarballInstallsHelper(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "meronpan")
+	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload := filepath.Join(t.TempDir(), "meronpan-linux-amd64.tar.gz")
+	writeTarGz(t, payload, map[string]string{"meronpan": "new binary", "meronpan-bergamot": "new helper"})
+
+	if err := replaceTarget(updateChannel{Kind: channelTarball, Target: target}, payload); err != nil {
+		t.Fatalf("replaceTarget: %v", err)
+	}
+	for name, want := range map[string]string{"meronpan": "new binary", "meronpan-bergamot": "new helper"} {
+		path := filepath.Join(dir, name)
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v; want %q", name, got, err, want)
+		}
+		if info, _ := os.Stat(path); info.Mode().Perm() != 0o755 {
+			t.Fatalf("%s mode = %v, want 0755", name, info.Mode().Perm())
+		}
+	}
+	assertNoLeftovers(t, dir, "meronpan", "meronpan-bergamot")
+}
+
+func TestReplaceTargetUnwritableDirStagesHelper(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to read-only directory")
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "meronpan")
+	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	payload := filepath.Join(t.TempDir(), "meronpan-linux-amd64.tar.gz")
+	writeTarGz(t, payload, map[string]string{"meronpan": "new binary", "meronpan-bergamot": "new helper"})
+
+	var helper string
+	err := replaceTargetWithElevation(updateChannel{Kind: channelTarball, Target: target}, payload, func(_, helperSource, _ string) error {
+		got, err := os.ReadFile(helperSource)
+		if err != nil || string(got) != "new helper" {
+			t.Fatalf("staged helper = %q, %v", got, err)
+		}
+		helper = helperSource
+		return nil
+	})
+	if err != nil || helper == "" {
+		t.Fatalf("error = %v, helper staged = %q", err, helper)
+	}
+}
+
 func TestReplaceTargetTarballMissingBinary(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "meronpan")
@@ -150,7 +205,7 @@ func TestReplaceTargetUnwritableDir(t *testing.T) {
 			}
 			cancelled := errors.New("authorization cancelled")
 			var staged string
-			err := replaceTargetWithElevation(updateChannel{Kind: kind, Target: target}, payload, func(source, dest string) error {
+			err := replaceTargetWithElevation(updateChannel{Kind: kind, Target: target}, payload, func(source, _, dest string) error {
 				staged = source
 				if dest != target {
 					t.Fatalf("target = %q, want %q", dest, target)
