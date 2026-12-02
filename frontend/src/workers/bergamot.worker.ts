@@ -210,7 +210,10 @@ function scheduleIdleUnload() {
   }, modelIdleMs);
 }
 
-function evictLRUIfNeeded(protectedKeys: Set<string>, targetLimit = maxCachedModels - 1) {
+function evictLRUIfNeeded(
+  protectedKeys: Set<string>,
+  targetLimit = maxCachedModels - 1,
+) {
   const limit = Math.max(0, targetLimit);
   while (modelCache.size > limit) {
     let oldestKey: string | null = null;

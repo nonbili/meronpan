@@ -429,7 +429,9 @@ export function handleTranslateProgressEvent(payload: unknown): void {
   const progress = Number(data.progress ?? 0);
   const total = Number(data.total ?? 1);
   const nextPct =
-    total > 0 ? Math.min(100, Math.max(0, Math.round((progress / total) * 100))) : 0;
+    total > 0
+      ? Math.min(100, Math.max(0, Math.round((progress / total) * 100)))
+      : 0;
   for (const [tabId, rt] of tabRuntimes.entries()) {
     if (rt.activeRequestId === data.requestId) {
       const existing = findTab(tabId)?.translateProgress;

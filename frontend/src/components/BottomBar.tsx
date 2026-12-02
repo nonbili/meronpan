@@ -215,7 +215,9 @@ function MobileEnginePicker({
                 }`}
               >
                 <span className="truncate">{opt.label}</span>
-                {selected && <Check size={14} className="shrink-0 text-accent" />}
+                {selected && (
+                  <Check size={14} className="shrink-0 text-accent" />
+                )}
               </button>
             );
           })}

@@ -37,7 +37,8 @@ export function detectBergamotSupport(): {
 const MOBILE_MAX_CACHED_MODELS = 1;
 const MOBILE_MODEL_IDLE_MS = 60 * 1000;
 
-let workerConfig: { maxCachedModels: number; modelIdleMs: number } | null = null;
+let workerConfig: { maxCachedModels: number; modelIdleMs: number } | null =
+  null;
 let activeWorkerRef: Worker | null = null;
 
 function isLikelyMobileHost(): boolean {
