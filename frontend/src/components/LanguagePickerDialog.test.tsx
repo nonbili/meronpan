@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { App } from "../App";
+import { appInfo$ } from "../states/app";
 import {
   cleanupAppTests,
   defaultMockResponses,
@@ -92,5 +93,49 @@ describe("LanguagePickerDialog recent languages", () => {
           "recentSourceLanguages" in w && w.recentSourceLanguages.length !== 1,
       ),
     ).toBe(false);
+  });
+});
+
+describe("LanguagePickerDialog search focus", () => {
+  it("focuses the search input on desktop", async () => {
+    installMockBridge(defaultMockResponses());
+
+    const { getByRole, getByText } = render(<App />);
+    await waitFor(() => {
+      expect(getByText("Auto → English")).toBeTruthy();
+      expect(appInfo$.get()).not.toBeNull();
+    });
+
+    fireEvent.click(getByRole("button", { name: "Source language" }));
+    const dialog = getByRole("dialog", { name: "Source language" });
+    const input = within(dialog).getByPlaceholderText("Search languages…");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  it("does not auto-focus the search input on mobile", async () => {
+    installMockBridge(
+      defaultMockResponses({
+        "app.info": () => ({
+          name: "Meronpan",
+          version: "0.1.0",
+          background: false,
+          mobile: true,
+        }),
+      }),
+    );
+
+    const { getByRole, getByText } = render(<App />);
+    await waitFor(() => {
+      expect(getByText("Auto → English")).toBeTruthy();
+      expect(appInfo$.get()?.mobile).toBe(true);
+    });
+
+    fireEvent.click(getByRole("button", { name: "Source language" }));
+    const dialog = getByRole("dialog", { name: "Source language" });
+    const input = within(dialog).getByPlaceholderText("Search languages…");
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    expect(document.activeElement).not.toBe(input);
   });
 });

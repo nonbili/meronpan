@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useValue } from "@legendapp/state/react";
 import { Check, Search, X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
 import { localizeLanguageTags } from "../lib/languages";
+import { isMobile$ } from "../states/app";
 
 const SECTION_HEADING = "pb-1 text-[11px] font-semibold text-secondary";
 
@@ -29,6 +31,7 @@ export function LanguagePickerDialog({
   recentTags = [],
 }: LanguagePickerDialogProps) {
   const { t, locale } = useTranslation();
+  const isMobile = useValue(isMobile$);
   const resolvedTitle = title ?? t("languagePicker.title");
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,16 +63,18 @@ export function LanguagePickerDialog({
       setQuery("");
       return;
     }
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    const timer = isMobile
+      ? undefined
+      : window.setTimeout(() => inputRef.current?.focus(), 0);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      window.clearTimeout(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, isMobile]);
 
   if (!open) return null;
 
@@ -86,7 +91,7 @@ export function LanguagePickerDialog({
           onSelect(item.tag);
           onClose();
         }}
-        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
+        className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-start text-sm transition-colors cursor-pointer sm:min-h-0 sm:py-2 sm:text-xs ${
           isSelected
             ? "bg-active font-medium text-primary"
             : "text-primary hover:bg-hover"
@@ -115,7 +120,7 @@ export function LanguagePickerDialog({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[75vh] w-full max-w-sm flex-col rounded-2xl border border-border bg-surface shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between border-b border-border px-4 py-2 sm:py-3">
           <h2 className="text-sm font-semibold text-primary">
             {resolvedTitle}
           </h2>
@@ -123,14 +128,14 @@ export function LanguagePickerDialog({
             type="button"
             aria-label={t("languagePicker.close")}
             onClick={onClose}
-            className="rounded-lg p-1 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+            className="-me-2 rounded-lg p-3 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:me-0 sm:p-1"
           >
             <X size={16} />
           </button>
         </div>
 
         <div className="border-b border-border px-3 py-2.5">
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-app px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-accent">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-app px-2.5 py-2 focus-within:ring-2 focus-within:ring-accent sm:py-1.5">
             <Search size={14} className="text-secondary shrink-0" />
             <input
               ref={inputRef}
@@ -138,7 +143,7 @@ export function LanguagePickerDialog({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("languagePicker.searchPlaceholder")}
-              className="w-full bg-transparent text-xs text-primary placeholder:text-secondary focus:outline-none"
+              className="w-full bg-transparent text-base text-primary placeholder:text-secondary focus:outline-none sm:text-xs"
             />
           </div>
         </div>
@@ -151,7 +156,7 @@ export function LanguagePickerDialog({
                 onSelect("");
                 onClose();
               }}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-start text-xs transition-colors cursor-pointer ${
+              className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-start text-sm transition-colors cursor-pointer sm:min-h-0 sm:py-2 sm:text-xs ${
                 selectedTag === ""
                   ? "bg-active font-medium text-primary"
                   : "text-primary hover:bg-hover"

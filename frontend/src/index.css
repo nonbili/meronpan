@@ -121,4 +121,12 @@
     --tab-fade-start: 2rem;
     --tab-fade-end: 1rem;
   }
+  @media (width < 40rem) {
+    .tab-label-before-x,
+    .group:hover .tab-label-closable,
+    .group:focus-within .tab-label-closable {
+      --tab-fade-start: 3rem;
+      --tab-fade-end: 2rem;
+    }
+  }
 }

@@ -60,7 +60,7 @@ export function ChangelogDialog() {
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl border border-border bg-surface shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+        <div className="flex items-center justify-between border-b border-border px-5 py-2 sm:py-3">
           <h2 className="text-sm font-semibold text-primary">
             {t("changelog.title")}
           </h2>
@@ -68,7 +68,7 @@ export function ChangelogDialog() {
             type="button"
             aria-label={t("settings.close")}
             onClick={close}
-            className="rounded-lg p-1 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+            className="-me-2 rounded-lg p-3 text-secondary hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:me-0 sm:p-1"
           >
             <X size={16} />
           </button>

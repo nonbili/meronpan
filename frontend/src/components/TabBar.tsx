@@ -61,7 +61,7 @@ export function TabBar() {
   const canClose = tabs.length > 1;
 
   return (
-    <div className="box-content flex h-9 shrink-0 items-center gap-1 border-b border-border/60 bg-header pt-[env(safe-area-inset-top)] ps-[calc(0.5rem+var(--window-controls-left,0px))] pe-2">
+    <div className="box-content flex h-11 shrink-0 items-center gap-1 border-b border-border/60 bg-header pt-[env(safe-area-inset-top)] ps-[calc(0.5rem+var(--window-controls-left,0px))] pe-2 sm:h-9">
       <div
         ref={stripRef}
         role="tablist"
@@ -100,9 +100,9 @@ export function TabBar() {
         aria-label={t("tabs.newTab")}
         title={t("tabs.newTab")}
         onClick={() => addTab()}
-        className="shrink-0 rounded-md p-1.5 text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:h-auto sm:w-auto sm:p-1.5"
       >
-        <Plus size={14} />
+        <Plus size={14} className="h-[18px] w-[18px] sm:h-[14px] sm:w-[14px]" />
       </button>
 
       {menu && (
@@ -156,7 +156,7 @@ function SortableTab({
         event.preventDefault();
         closeTab(tab.id);
       }}
-      className={`group relative flex w-[12.5rem] min-w-12 shrink items-center border-b-2 text-xs transition-colors ${
+      className={`group relative flex w-[12.5rem] min-w-24 shrink items-center border-b-2 text-sm transition-colors sm:min-w-12 sm:text-xs ${
         isActive ? ACTIVE_TAB : INACTIVE_TAB
       } ${isDragging ? "z-20 bg-header" : ""}`}
       {...listeners}
@@ -199,13 +199,13 @@ function SortableTab({
             closeTab(tab.id);
           }}
           // Overlay the label so revealing the × never takes tab width.
-          className={`absolute end-1 top-1/2 z-10 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-header text-secondary shadow-[-4px_0_4px_var(--color-header)] rtl:shadow-[4px_0_4px_var(--color-header)] hover:bg-active hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
+          className={`absolute end-0 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-header text-secondary shadow-[-4px_0_4px_var(--color-header)] rtl:shadow-[4px_0_4px_var(--color-header)] hover:bg-active hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:end-1 sm:h-5 sm:w-5 ${
             isActive
               ? ""
               : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
           }`}
         >
-          <X size={11} />
+          <X size={11} className="h-4 w-4 sm:h-[11px] sm:w-[11px]" />
         </button>
       )}
     </div>

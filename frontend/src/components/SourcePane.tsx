@@ -54,7 +54,7 @@ export function SourcePane({ textareaRef }: SourcePaneProps) {
           aria-label={t("translator.clear")}
           title={t("translator.clear")}
           onClick={clearSourceText}
-          className="absolute end-3 bottom-3 rounded-md p-1.5 text-secondary/70 opacity-75 transition-opacity hover:bg-hover hover:text-primary group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+          className="absolute end-2 bottom-2 rounded-md p-2.5 text-secondary opacity-100 transition-opacity hover:bg-hover hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer sm:end-3 sm:bottom-3 sm:p-1.5 sm:text-secondary/70 sm:opacity-75 sm:group-hover:opacity-100 sm:focus:opacity-100"
         >
           <X size={15} />
         </button>
