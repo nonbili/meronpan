@@ -53,11 +53,13 @@ import {
   switchTabByIndex,
   tabs$,
   targetPickerOpen$,
+  updateSourceText,
 } from "./states/translation";
 import { applyUpdateStatus, runUpdateCheck } from "./states/update";
 
 const UPDATE_FIRST_CHECK_DELAY_MS = 30_000;
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const SHARED_TEXT_EVENT = "meronpan:shared-text";
 
 export { resetAppStateForTests };
 
@@ -74,10 +76,11 @@ export function App() {
   const recentSourceLanguages = useValue(recentSourceLanguages$);
   const recentTargetLanguages = useValue(recentTargetLanguages$);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const appStateReady = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const stopSystemTheme = subscribeSystemTheme(() => theme$.peek());
-    void initializeAppState();
+    const ready = (appStateReady.current ??= initializeAppState());
 
     const offPairing = subscribeEvent("pairing.pending", (list) => {
       if (Array.isArray(list)) {
@@ -103,6 +106,32 @@ export function App() {
     const offUpdate = subscribeEvent("update.status", (status) => {
       applyUpdateStatus(status as UpdateStatus);
     });
+
+    const android = (window as any).wails?.platform?.() === "android";
+    let disposed = false;
+    let sharedTextPull = ready;
+    const pullSharedText = () => {
+      sharedTextPull = sharedTextPull
+        .then(async () => {
+          if (disposed) return;
+          const response = await fetch("/__meronpan_shared_text__", {
+            headers: { "X-Meronpan-Shared-Text": "1" },
+            mode: "same-origin",
+            cache: "no-store",
+          });
+          if (!response.ok) return;
+          const texts: string[] = await response.json();
+          if (disposed) return;
+          for (const text of texts) {
+            if (text.trim()) updateSourceText(text);
+          }
+        })
+        .catch(() => undefined);
+    };
+    if (android) {
+      window.addEventListener(SHARED_TEXT_EVENT, pullSharedText);
+      pullSharedText();
+    }
 
     const onResize = () => {
       void invoke("window.resized").catch(() => undefined);
@@ -140,6 +169,8 @@ export function App() {
     };
 
     return () => {
+      disposed = true;
+      if (android) window.removeEventListener(SHARED_TEXT_EVENT, pullSharedText);
       stopSystemTheme();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pagehide", onFlush);

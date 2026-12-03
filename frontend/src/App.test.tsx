@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { App, resetAppStateForTests } from "./App";
+import { setAutoTranslateDelayForTests } from "./states/translation";
 import {
   cleanupAppTests,
   defaultMockResponses,
@@ -10,6 +12,74 @@ import {
 afterEach(cleanupAppTests);
 
 describe("App", () => {
+  it("applies cold Android shared text after restoring preferences and translates warm shares", async () => {
+    const pending = ["  Bonjour\n世界  "];
+    const fetchSharedText = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(async () => Response.json(pending.splice(0)), {
+        preconnect: fetch.preconnect,
+      }),
+    );
+    (window as any).wails = { platform: () => "android" };
+    setAutoTranslateDelayForTests(20);
+    const prefs = Promise.withResolvers<unknown>();
+    const translations: unknown[] = [];
+    installMockBridge(
+      defaultMockResponses({
+        "app.info": () => ({ mobile: true }),
+        "prefs.get": () => prefs.promise,
+        "translate.backends": () => ({
+          backends: [{ id: "bergamot", available: true, onDevice: true }],
+        }),
+        "bergamot.check": () => ({ ready: true }),
+        "translate.text": (payload) => {
+          translations.push(payload);
+          return {
+            text: "Translation",
+            sourceLanguage: "fr",
+            backend: "bergamot",
+          };
+        },
+      }),
+    );
+
+    try {
+      const { getByPlaceholderText } = render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      const source = getByPlaceholderText(
+        "Type or paste text…",
+      ) as HTMLTextAreaElement;
+      window.dispatchEvent(new Event("meronpan:shared-text"));
+      expect(fetchSharedText).not.toHaveBeenCalled();
+      prefs.resolve({
+        defaultEngine: "",
+        tabs: [{ id: "saved", targetLanguage: "ja", sourceText: "Saved draft" }],
+        activeTabId: "saved",
+      });
+      await waitFor(() => {
+        expect(source.value).toBe("  Bonjour\n世界  ");
+        expect(translations).toEqual([
+          expect.objectContaining({ text: source.value, targetLanguage: "ja" }),
+        ]);
+      });
+
+      pending.push("Bonsoir");
+      window.dispatchEvent(new Event("meronpan:shared-text"));
+      await waitFor(() => {
+        expect(source.value).toBe("Bonsoir");
+        expect(translations).toHaveLength(2);
+        expect(translations[1]).toEqual(
+          expect.objectContaining({ text: "Bonsoir", targetLanguage: "ja" }),
+        );
+      });
+    } finally {
+      fetchSharedText.mockRestore();
+      delete (window as any).wails;
+    }
+  });
+
   it("renders quiet shell without branding/MCP port, and shows MCP error line only when port fails", async () => {
     installMockBridge(defaultMockResponses());
     const { getByText, queryByText } = render(<App />);

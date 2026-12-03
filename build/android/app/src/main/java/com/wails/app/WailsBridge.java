@@ -1242,29 +1242,16 @@ public class WailsBridge {
         });
     }
 
-    // MARK: - Mobile features (Phase E: camera & background)
-
-    /** Capture a photo with the system camera. Result → "common:capture" event. */
+    // Keep the Wails bridge entry points for unsupported camera requests.
     public void capturePhoto(final String json) {
-        mainHandler.post(() -> {
-            if (activity instanceof MainActivity) {
-                ((MainActivity) activity).launchCameraCapture(false);
-            } else {
-                emitEvent("common:capture", "{\"error\":\"camera unavailable\"}");
-            }
-        });
+        mainHandler.post(() -> emitEvent("common:capture", "{\"error\":\"camera unavailable\"}"));
     }
 
-    /** Capture a video with the system camera. Result → "common:capture" event. */
     public void captureVideo(final String json) {
-        mainHandler.post(() -> {
-            if (activity instanceof MainActivity) {
-                ((MainActivity) activity).launchCameraCapture(true);
-            } else {
-                emitEvent("common:capture", "{\"error\":\"camera unavailable\"}");
-            }
-        });
+        mainHandler.post(() -> emitEvent("common:capture", "{\"error\":\"camera unavailable\"}"));
     }
+
+    // MARK: - Foreground service
 
     /**
      * Start a foreground service that keeps the process alive for long-running
