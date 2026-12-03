@@ -50,6 +50,14 @@ omitted, the workflow warns and produces unsigned DMGs):
 | `APPLE_TEAM_ID` | Apple Developer Team ID (used for signing identity and notarization) |
 | `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for `xcrun notarytool` |
 
+### Android
+
+The **Build Android** workflow publishes a signed ARM64 APK when you push an
+`android/v*` tag matching `versionName` in `build/android/app/build.gradle`.
+Increment `versionCode` for each new Android version. A manual run from a
+branch uploads the signed APK as a workflow artifact. Android releases leave
+the repository's latest release slot available for desktop updates.
+
 ## Test
 
 ```sh
