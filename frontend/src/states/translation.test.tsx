@@ -144,6 +144,70 @@ describe("On-device translation flows", () => {
     expect(translateCalls[0].backend).toBe("bergamot");
   });
 
+  it("clears the previous result when new text needs a download", async () => {
+    setAutoTranslateDelayForTests(20);
+
+    installMockBridge(
+      defaultMockResponses({
+        "prefs.get": () => ({
+          defaultEngine: "",
+          targetLanguage: "en",
+          theme: "system",
+        }),
+        "translate.backends": () => ({
+          backends: [
+            {
+              id: "bergamot",
+              name: "Firefox Translations (on-device)",
+              available: true,
+              onDevice: true,
+            },
+          ],
+        }),
+        "bergamot.check": (payload) =>
+          payload.text === "Bonjour"
+            ? { ready: true, sourceLanguage: "fr" }
+            : {
+                ready: false,
+                sourceLanguage: "de",
+                missingPairs: [
+                  {
+                    pairKey: "de-en",
+                    sourceLanguage: "de",
+                    targetLanguage: "en",
+                    sizeBytes: 31_457_280,
+                    downloaded: false,
+                  },
+                ],
+                totalBytes: 31_457_280,
+              },
+        "translate.text": () => ({
+          text: "Hello",
+          sourceLanguage: "fr",
+          backend: "bergamot",
+        }),
+      }),
+    );
+
+    const { getByPlaceholderText, getByTestId, getByText, queryByTestId } =
+      render(<App />);
+    await waitFor(() =>
+      expect(getByText("Automatic · On device")).toBeTruthy(),
+    );
+
+    const textarea = getByPlaceholderText("Type or paste text…");
+    fireEvent.change(textarea, { target: { value: "Bonjour" } });
+    await waitFor(() =>
+      expect(getByTestId("translation-output").textContent).toBe("Hello"),
+    );
+
+    fireEvent.change(textarea, { target: { value: "Guten Morgen" } });
+    await waitFor(() =>
+      expect(getByTestId("download-prompt-line")).toBeTruthy(),
+    );
+    expect(queryByTestId("translation-output")).toBeNull();
+  });
+
   it("names the non-English language of missing pivot models", async () => {
     setAutoTranslateDelayForTests(20);
     let missing = [

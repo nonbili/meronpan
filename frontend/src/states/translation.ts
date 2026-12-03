@@ -641,6 +641,7 @@ export async function runTranslation(options?: {
       ...cur,
       translating: false,
       translateProgress: null,
+      translationResult: null,
       translationProblem: "agent_not_found",
     }));
     return;
@@ -683,6 +684,7 @@ export async function runTranslation(options?: {
               if (!argosCheck.ready) {
                 updateTab(tabId, (cur) => ({
                   ...cur,
+                  translationResult: null,
                   downloadPrompt: {
                     backendId: "argos",
                     runtimeMissing: false,
@@ -697,6 +699,7 @@ export async function runTranslation(options?: {
             } else {
               updateTab(tabId, (cur) => ({
                 ...cur,
+                translationResult: null,
                 argosOffer:
                   !argosInstalled && argosCheck?.supported ? argosCheck : null,
                 translationProblem: check.problem ?? null,
@@ -707,6 +710,7 @@ export async function runTranslation(options?: {
             if (!isCurrentRun(tabId, gen)) return;
             updateTab(tabId, (cur) => ({
               ...cur,
+              translationResult: null,
               translationProblem: check.problem ?? null,
             }));
             return;
@@ -714,6 +718,7 @@ export async function runTranslation(options?: {
         } else {
           updateTab(tabId, (cur) => ({
             ...cur,
+            translationResult: null,
             translationProblem: check.problem ?? null,
           }));
           return;
@@ -721,6 +726,7 @@ export async function runTranslation(options?: {
       } else if (check && !check.ready) {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           downloadPrompt: {
             backendId: "bergamot",
             runtimeMissing: Boolean(check.runtimeMissing),
@@ -748,6 +754,7 @@ export async function runTranslation(options?: {
       if (argosCheck && !argosCheck.supported && argosCheck.sourceLanguage) {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           translationProblem: "unsupported_language",
         }));
         return;
@@ -755,6 +762,7 @@ export async function runTranslation(options?: {
       if (argosCheck && argosCheck.supported && !argosCheck.ready) {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           downloadPrompt: {
             backendId: "argos",
             runtimeMissing: !argosCheck.installed,
@@ -786,6 +794,7 @@ export async function runTranslation(options?: {
       if (appleStatus?.problem) {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           translationProblem: appleStatus.problem ?? null,
         }));
         return;
@@ -793,6 +802,7 @@ export async function runTranslation(options?: {
       if (appleStatus?.status === "unsupported") {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           translationProblem: "unsupported_language",
         }));
         return;
@@ -800,6 +810,7 @@ export async function runTranslation(options?: {
       if (appleStatus?.status === "supported") {
         updateTab(tabId, (cur) => ({
           ...cur,
+          translationResult: null,
           downloadPrompt: {
             backendId: "apple",
             runtimeMissing: false,
@@ -865,6 +876,7 @@ export async function runTranslation(options?: {
       }
       updateTab(tabId, (cur) => ({
         ...cur,
+        translationResult: null,
         argosOffer: offer,
         translationProblem: res.problem ?? null,
       }));
@@ -891,6 +903,7 @@ export async function runTranslation(options?: {
     if (!isCurrentRun(tabId, gen) || rt.activeRequestId !== requestId) return;
     updateTab(tabId, (cur) => ({
       ...cur,
+      translationResult: null,
       translationProblem: "failed",
     }));
   } finally {
