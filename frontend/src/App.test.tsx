@@ -55,7 +55,9 @@ describe("App", () => {
       expect(fetchSharedText).not.toHaveBeenCalled();
       prefs.resolve({
         defaultEngine: "",
-        tabs: [{ id: "saved", targetLanguage: "ja", sourceText: "Saved draft" }],
+        tabs: [
+          { id: "saved", targetLanguage: "ja", sourceText: "Saved draft" },
+        ],
         activeTabId: "saved",
       });
       await waitFor(() => {

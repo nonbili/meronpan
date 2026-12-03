@@ -170,7 +170,8 @@ export function App() {
 
     return () => {
       disposed = true;
-      if (android) window.removeEventListener(SHARED_TEXT_EVENT, pullSharedText);
+      if (android)
+        window.removeEventListener(SHARED_TEXT_EVENT, pullSharedText);
       stopSystemTheme();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pagehide", onFlush);
