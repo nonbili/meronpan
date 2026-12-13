@@ -4,13 +4,16 @@ package bergamot
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	meronpan "github.com/nonbili/meronpan/server"
+	"golang.org/x/net/html"
 )
 
 // TestRealBergamotEndToEnd downloads the real Firefox Remote Settings lid.176.ftz
@@ -51,6 +54,59 @@ func TestRealBergamotEndToEnd(t *testing.T) {
 	if !strings.Contains(lower, "thank") || !strings.Contains(lower, "help") || !strings.Contains(res.Text, "\n\n") {
 		t.Fatalf("unexpected translation output: %q", res.Text)
 	}
+
+	// Exercise the same synthetic structure sent by Meron, including inline
+	// formatting boundaries. The client can only reconstruct a message when
+	// every original text slot is returned in order.
+	projection := `<p><span data-i="0">Bonjour, merci beaucoup pour votre aide aujourd'hui.</span></p><p><span data-i="1">Je vous souhaite </span><span data-i="2">une bonne journée.</span></p>`
+	htmlResult, err := eng.TranslateHTML(t.Context(), meronpan.TranslateRequest{
+		Text:           projection,
+		SourceLanguage: "fr",
+		TargetLanguage: "en",
+	}, "Bonjour, merci beaucoup pour votre aide aujourd'hui. Je vous souhaite une bonne journée.", nil)
+	if err != nil {
+		t.Fatalf("real Bergamot TranslateHTML(fr->en): %v", err)
+	}
+	if htmlResult.Backend != BackendID || htmlResult.SourceLanguage != "fr" {
+		t.Fatalf("unexpected HTML metadata: %+v", htmlResult)
+	}
+	z := html.NewTokenizer(strings.NewReader(htmlResult.Text))
+	var structure []string
+	var content strings.Builder
+	for {
+		kind := z.Next()
+		if kind == html.ErrorToken {
+			if z.Err() != io.EOF {
+				t.Fatalf("HTML tokenizer: %v", z.Err())
+			}
+			break
+		}
+		token := z.Token()
+		switch kind {
+		case html.StartTagToken:
+			if token.Data == "span" && len(token.Attr) == 1 && token.Attr[0].Key == "data-i" {
+				structure = append(structure, "span:"+token.Attr[0].Val)
+			} else if token.Data == "p" && len(token.Attr) == 0 {
+				structure = append(structure, "p")
+			} else {
+				t.Fatalf("unexpected HTML tag: %v", token)
+			}
+		case html.EndTagToken:
+			structure = append(structure, "/"+token.Data)
+		case html.TextToken:
+			content.WriteString(token.Data)
+		default:
+			t.Fatalf("unexpected HTML token: %v", token)
+		}
+	}
+	want := []string{"p", "span:0", "/span", "/p", "p", "span:1", "/span", "span:2", "/span", "/p"}
+	if !slices.Equal(structure, want) {
+		t.Fatalf("HTML structure=%v, want %v; output=%q", structure, want, htmlResult.Text)
+	}
+	if lower := strings.ToLower(content.String()); !strings.Contains(lower, "thank") || !strings.Contains(lower, "help") {
+		t.Fatalf("unexpected translated HTML text: %q", content.String())
+	}
+	t.Logf("HTML output=%q", htmlResult.Text)
 
 	res, err = eng.Translate(t.Context(), meronpan.TranslateRequest{
 		Text:           "hi",
