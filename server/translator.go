@@ -75,6 +75,13 @@ type Driver interface {
 	Close() error
 }
 
+// HTMLDriver is an optional extension of Driver. Plain-text-only drivers and
+// older clients are unchanged.
+type HTMLDriver interface {
+	SupportsHTML(ctx context.Context, requested string) bool
+	TranslateHTML(ctx context.Context, req TranslateRequest, sourceText string, onProgress ProgressFunc) (TranslateResult, error)
+}
+
 type noopDriver struct{}
 
 func (noopDriver) Backends(context.Context) []protocol.BackendInfo {

@@ -258,12 +258,13 @@ void bergamot_model_free(bergamot_model_t* model) {
 #endif
 }
 
-int bergamot_translate(
+static int bergamot_translate_impl(
     bergamot_service_t* svc,
     bergamot_model_t* model1,
     bergamot_model_t* model2,
     const char* const* inputs,
     int count,
+    bool html,
     bergamot_cancel_t* cancel,
     char*** outputs_out,
     char** err_out) {
@@ -294,7 +295,7 @@ int bergamot_translate(
       sources.emplace_back(inputs[i] ? inputs[i] : "");
       opts[static_cast<size_t>(i)].qualityScores = false;
       opts[static_cast<size_t>(i)].alignment = false;
-      opts[static_cast<size_t>(i)].HTML = false;
+      opts[static_cast<size_t>(i)].HTML = html;
     }
 
     std::vector<marian::bergamot::Response> responses;
@@ -334,6 +335,30 @@ int bergamot_translate(
     set_err(err_out, "unknown C++ exception during bergamot_translate");
     return BERGAMOT_ERR;
   }
+}
+
+int bergamot_translate(
+    bergamot_service_t* svc,
+    bergamot_model_t* model1,
+    bergamot_model_t* model2,
+    const char* const* inputs,
+    int count,
+    bergamot_cancel_t* cancel,
+    char*** outputs_out,
+    char** err_out) {
+  return bergamot_translate_impl(svc, model1, model2, inputs, count, false, cancel, outputs_out, err_out);
+}
+
+int bergamot_translate_html(
+    bergamot_service_t* svc,
+    bergamot_model_t* model1,
+    bergamot_model_t* model2,
+    const char* const* inputs,
+    int count,
+    bergamot_cancel_t* cancel,
+    char*** outputs_out,
+    char** err_out) {
+  return bergamot_translate_impl(svc, model1, model2, inputs, count, true, cancel, outputs_out, err_out);
 }
 
 void bergamot_strings_free(char** strs, int count) {

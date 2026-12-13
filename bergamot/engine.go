@@ -167,6 +167,27 @@ func (e *Engine) DetectLanguage(ctx context.Context, text string) (string, error
 // Translate runs on-device language detection, on-demand model download, and
 // native Bergamot translation while preserving intentional line breaks.
 func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
+	return e.translate(ctx, req, req.Text, nil, onProgress)
+}
+
+func (e *Engine) SupportsHTML() bool {
+	if e == nil || !e.Available() {
+		return false
+	}
+	_, ok := e.native.(htmlNativeRunner)
+	return ok
+}
+
+// TranslateHTML takes a caller-created inert projection, and uses its plain
+// text (not the markup) for language detection. No line resegmentation.
+func (e *Engine) TranslateHTML(ctx context.Context, req meronpan.TranslateRequest, sourceText string, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
+	if !e.SupportsHTML() {
+		return meronpan.TranslateResult{}, &meronpan.ProblemError{Problem: protocol.ProblemAgentNotFound}
+	}
+	return e.translate(ctx, req, sourceText, e.native.(htmlNativeRunner), onProgress)
+}
+
+func (e *Engine) translate(ctx context.Context, req meronpan.TranslateRequest, detectionText string, htmlRunner htmlNativeRunner, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
 	if !e.Available() {
 		return meronpan.TranslateResult{}, &meronpan.ProblemError{
 			Problem: protocol.ProblemAgentNotFound,
@@ -192,7 +213,7 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 	// Step 1: Use the caller's source language, or detect it with fastText LID.
 	srcLang := CanonicalLang(req.SourceLanguage)
 	if srcLang == "" {
-		detected, err := e.detectNative(ctx, req.Text, rtFiles)
+		detected, err := e.detectNative(ctx, detectionText, rtFiles)
 		if err != nil {
 			return meronpan.TranslateResult{}, err
 		}
@@ -266,9 +287,17 @@ func (e *Engine) Translate(ctx context.Context, req meronpan.TranslateRequest, o
 		nativeModels = append(nativeModels, nm)
 	}
 
-	// Step 4: Translate pre-segmented text via native Bergamot runner.
-	segments := req.TranslationSegments()
-	translatedSegments, err := e.native.Translate(ctx, nativeModels, segments)
+	// Step 4: Translate the complete HTML projection or the usual text segments.
+	var segments, translatedSegments []string
+	if htmlRunner != nil {
+		segments = []string{req.Text}
+		var translated string
+		translated, err = htmlRunner.TranslateHTML(ctx, nativeModels, req.Text)
+		translatedSegments = []string{translated}
+	} else {
+		segments = req.TranslationSegments()
+		translatedSegments, err = e.native.Translate(ctx, nativeModels, segments)
+	}
 	if err != nil {
 		var pe *meronpan.ProblemError
 		if errors.As(err, &pe) || errors.Is(err, context.Canceled) {
