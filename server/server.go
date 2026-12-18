@@ -82,11 +82,15 @@ func NewServer(opts Options) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input protocol.CapabilitiesInput) (*mcp.CallToolResult, protocol.CapabilitiesOutput, error) {
 		backend := driver.ActiveBackend(ctx, strings.TrimSpace(input.Backend))
 		onDevice := backend != nil && backend.OnDevice
+		features := []string{protocol.FeatureTranslate}
+		if htmlDriver, ok := driver.(HTMLDriver); ok && onDevice && htmlDriver.SupportsHTML(ctx, backend.ID) {
+			features = append(features, protocol.FeatureTranslateHTML)
+		}
 		return nil, protocol.CapabilitiesOutput{
 			ProtocolVersion: protocol.ProtocolVersion,
 			Backend:         backend,
 			OnDevice:        onDevice,
-			Features:        []string{protocol.FeatureTranslate},
+			Features:        features,
 		}, nil
 	})
 
@@ -112,10 +116,7 @@ func NewServer(opts Options) *mcp.Server {
 		}, nil
 	})
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        protocol.ToolTranslateText,
-		Description: "Translate plain text into a target BCP-47 language.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, input protocol.TranslateTextInput) (*mcp.CallToolResult, protocol.TranslateTextOutput, error) {
+	translate := func(ctx context.Context, req *mcp.CallToolRequest, input protocol.TranslateTextInput, htmlDriver HTMLDriver) (*mcp.CallToolResult, protocol.TranslateTextOutput, error) {
 		target := strings.TrimSpace(input.TargetLanguage)
 		if strings.TrimSpace(input.Text) == "" {
 			return nil, protocol.TranslateTextOutput{}, errors.New("text is required")
@@ -155,13 +156,32 @@ func NewServer(opts Options) *mcp.Server {
 			})
 		}
 
-		res, err := driver.Translate(callCtx, TranslateRequest{
+		translation := TranslateRequest{
 			Text:           input.Text,
-			Segments:       textseg.MailTranslationSegments(input.Text),
 			TargetLanguage: target,
 			SourceLanguage: source,
 			Backend:        strings.TrimSpace(input.Backend),
-		}, onProgress)
+		}
+		var res TranslateResult
+		var err error
+		if htmlDriver != nil {
+			if translation.Backend == "" || !htmlDriver.SupportsHTML(callCtx, translation.Backend) {
+				return nil, protocol.TranslateTextOutput{Problem: protocol.ProblemAgentNotFound}, nil
+			}
+			backend := driver.ActiveBackend(callCtx, translation.Backend)
+			if backend == nil || !backend.OnDevice || backend.ID != translation.Backend {
+				return nil, protocol.TranslateTextOutput{Problem: protocol.ProblemAgentNotFound}, nil
+			}
+			projection, sourceText, parseErr := parseProjection(input.Text)
+			if parseErr != nil {
+				return nil, protocol.TranslateTextOutput{Problem: protocol.ProblemBadOutput}, nil
+			}
+			translation.Text = projection
+			res, err = htmlDriver.TranslateHTML(callCtx, translation, sourceText, onProgress)
+		} else {
+			translation.Segments = textseg.MailTranslationSegments(input.Text)
+			res, err = driver.Translate(callCtx, translation, onProgress)
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, protocol.TranslateTextOutput{}, ctx.Err()
@@ -186,7 +206,24 @@ func NewServer(opts Options) *mcp.Server {
 			SourceLanguage: res.SourceLanguage,
 			Backend:        res.Backend,
 		}, nil
+	}
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        protocol.ToolTranslateText,
+		Description: "Translate plain text into a target BCP-47 language.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, input protocol.TranslateTextInput) (*mcp.CallToolResult, protocol.TranslateTextOutput, error) {
+		return translate(ctx, req, input, nil)
 	})
+	if htmlDriver, ok := driver.(HTMLDriver); ok {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        protocol.ToolTranslateHTML,
+			Description: "Translate a synthetic HTML projection with an explicit on-device backend.",
+		}, func(ctx context.Context, req *mcp.CallToolRequest, input protocol.TranslateHTMLInput) (*mcp.CallToolResult, protocol.TranslateTextOutput, error) {
+			return translate(ctx, req, protocol.TranslateTextInput{
+				Text: input.HTML, TargetLanguage: input.TargetLanguage, SourceLanguage: input.SourceLanguage, Backend: input.Backend,
+			}, htmlDriver)
+		})
+	}
 
 	return server
 }

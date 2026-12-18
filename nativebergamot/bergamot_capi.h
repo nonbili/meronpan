@@ -71,6 +71,17 @@ int bergamot_translate(
     char*** outputs_out,
     char** err_out);
 
+/* Same contract, but preserve HTML structure through Bergamot. */
+int bergamot_translate_html(
+    bergamot_service_t* svc,
+    bergamot_model_t* model1,
+    bergamot_model_t* model2,
+    const char* const* inputs,
+    int count,
+    bergamot_cancel_t* cancel,
+    char*** outputs_out,
+    char** err_out);
+
 void bergamot_strings_free(char** strs, int count);
 void bergamot_str_free(char* s);
 

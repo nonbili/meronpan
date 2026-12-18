@@ -428,6 +428,26 @@ func (r *helperRunner) DetectLanguage(ctx context.Context, lidModelPath, text st
 }
 
 func (r *helperRunner) Translate(ctx context.Context, models []NativeModelSpec, segments []string) ([]string, error) {
+	return r.translate(ctx, models, segments, "translate")
+}
+
+// TranslateHTML is a separate helper request so older helpers reject it rather
+// than silently interpreting markup as plain text.
+func (r *helperRunner) TranslateHTML(ctx context.Context, models []NativeModelSpec, html string) (string, error) {
+	if strings.TrimSpace(html) == "" {
+		return "", errors.New("empty HTML projection")
+	}
+	out, err := r.translate(ctx, models, []string{html}, "translateHtml")
+	if err != nil {
+		return "", err
+	}
+	if len(out) != 1 || strings.TrimSpace(out[0]) == "" {
+		return "", &meronpan.ProblemError{Problem: protocol.ProblemBadOutput}
+	}
+	return out[0], nil
+}
+
+func (r *helperRunner) translate(ctx context.Context, models []NativeModelSpec, segments []string, requestType string) ([]string, error) {
 	if len(models) == 0 || len(models) > 2 {
 		return nil, fmt.Errorf("invalid model count: %d", len(models))
 	}
@@ -441,7 +461,7 @@ func (r *helperRunner) Translate(ctx context.Context, models []NativeModelSpec, 
 	}
 
 	resp, err := r.callHelper(ctx, helperRequest{
-		Type:     "translate",
+		Type:     requestType,
 		Models:   models,
 		Segments: bodies,
 	})

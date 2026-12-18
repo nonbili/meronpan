@@ -49,6 +49,12 @@ type NativeRunner interface {
 	Close() error
 }
 
+// htmlNativeRunner is optional: the desktop helper implements HTML mode,
+// while mobile and older runner implementations retain plain-text behavior.
+type htmlNativeRunner interface {
+	TranslateHTML(ctx context.Context, models []NativeModelSpec, html string) (string, error)
+}
+
 // runnerAvailability is optionally implemented by NativeRunner implementations
 // whose availability depends on an external helper binary (desktop).
 type runnerAvailability interface {

@@ -214,6 +214,20 @@ func (d *CompositeDriver) Translate(ctx context.Context, req meronpan.TranslateR
 	return d.fallback.Translate(ctx, explicitReq, onProgress)
 }
 
+// HTML is intentionally limited to Bergamot; never fall back to an agent or
+// a plain-text engine, even if the selected language pair is unsupported.
+func (d *CompositeDriver) SupportsHTML(ctx context.Context, requested string) bool {
+	ref := d.ActiveBackend(ctx, requested)
+	return ref != nil && ref.ID == BackendID && ref.OnDevice && d.bergamot.SupportsHTML()
+}
+
+func (d *CompositeDriver) TranslateHTML(ctx context.Context, req meronpan.TranslateRequest, sourceText string, onProgress meronpan.ProgressFunc) (meronpan.TranslateResult, error) {
+	if req.Backend != BackendID || !d.SupportsHTML(ctx, req.Backend) {
+		return meronpan.TranslateResult{}, &meronpan.ProblemError{Problem: protocol.ProblemAgentNotFound}
+	}
+	return d.bergamot.TranslateHTML(ctx, req, sourceText, onProgress)
+}
+
 // Close closes Bergamot, Argos, Apple Translation, and the fallback agent driver.
 func (d *CompositeDriver) Close() error {
 	var firstErr error

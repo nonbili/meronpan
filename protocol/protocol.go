@@ -11,11 +11,13 @@ const (
 	ToolBackends           = "meron.backends"
 	ToolTranslateLanguages = "meron.translate.languages"
 	ToolTranslateText      = "meron.translate.text"
+	ToolTranslateHTML      = "meron.translate.html"
 )
 
 // Feature identifiers advertised by meron.capabilities.
 const (
-	FeatureTranslate = "translate"
+	FeatureTranslate     = "translate"
+	FeatureTranslateHTML = "translate_html"
 )
 
 // Problem is a machine-readable failure code returned in structured tool output.
@@ -92,6 +94,15 @@ type TranslateTextInput struct {
 	// set, on-device engines skip language detection and agents get it as a hint.
 	SourceLanguage string `json:"sourceLanguage,omitempty" jsonschema:"Optional source BCP-47 language tag; detected when omitted"`
 	Backend        string `json:"backend,omitempty" jsonschema:"Optional backend id; defaults to first available"`
+}
+
+// TranslateHTMLInput carries a synthetic HTML projection. The backend must
+// be explicitly selected; language detection uses the projection text.
+type TranslateHTMLInput struct {
+	HTML           string `json:"html" jsonschema:"Synthetic HTML projection to translate"`
+	TargetLanguage string `json:"targetLanguage" jsonschema:"Target BCP-47 language tag"`
+	SourceLanguage string `json:"sourceLanguage,omitempty" jsonschema:"Optional source BCP-47 language tag"`
+	Backend        string `json:"backend" jsonschema:"Explicit HTML-capable on-device backend"`
 }
 
 // TranslateTextOutput is the output for meron.translate.text.

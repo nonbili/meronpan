@@ -3,6 +3,7 @@
 // Speaks newline-delimited JSON (NDJSON) over stdin/stdout:
 //   - detect:    {"id":"...","type":"detect","lidModelPath":"...","text":"..."}
 //   - translate: {"id":"...","type":"translate","models":[{...}],"segments":["..."]}
+//   - translateHtml: same fields as translate, with HTML-aware inference.
 //   - cancel:    {"id":"...","type":"cancel","targetId":"..."}
 //   - evict:     {"id":"...","type":"evict"}
 //   - shutdown:  {"id":"...","type":"shutdown"}
@@ -436,7 +437,8 @@ class WorkerEngine {
 
     char** c_outputs = nullptr;
     char* err = nullptr;
-    int rc = bergamot_translate(
+    auto translate = job.type == "translateHtml" ? bergamot_translate_html : bergamot_translate;
+    int rc = translate(
         service_,
         m1,
         m2,
@@ -624,7 +626,7 @@ int main() {
         reply = WorkerEngine::error_response(job.id, "cancelled", true);
       } else if (job.type == "detect") {
         reply = engine.handle_detect(job);
-      } else if (job.type == "translate") {
+      } else if (job.type == "translate" || job.type == "translateHtml") {
         reply = engine.handle_translate(job, active_cancel);
       } else if (job.type == "evict") {
         engine.evict_all();

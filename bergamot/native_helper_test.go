@@ -83,6 +83,16 @@ func TestBergamotHelperProcess(t *testing.T) {
 				out[i] = fmt.Sprintf("[%d]%s", pid, strings.ToUpper(s))
 			}
 			writeResp(helperResponse{ID: req.ID, OK: true, Segments: out})
+		case "translateHtml":
+			if os.Getenv("GO_WANT_HTML_HELPER") != "true" {
+				writeResp(helperResponse{ID: req.ID, Error: "unknown type"})
+				continue
+			}
+			if len(req.Segments) != 1 {
+				writeResp(helperResponse{ID: req.ID, Error: "HTML projection must stay whole"})
+				continue
+			}
+			writeResp(helperResponse{ID: req.ID, OK: true, Segments: []string{strings.ReplaceAll(req.Segments[0], "Hello", "Hola")}})
 		case "shutdown":
 			writeResp(helperResponse{ID: req.ID, OK: true})
 			os.Exit(0)
@@ -174,5 +184,34 @@ func TestHelperRunnerLifecycleCancelCrashAndIdle(t *testing.T) {
 	pidPrefix4 := strings.SplitN(out4[0], "]", 2)[0]
 	if pidPrefix4 == pidPrefix3 {
 		t.Fatalf("expected new helper PID after idle exit, still got %s", pidPrefix4)
+	}
+}
+
+func TestHelperRunnerHTMLMode(t *testing.T) {
+	models := []NativeModelSpec{{PairKey: "en-es"}}
+	projection := "<p><span data-i=\"0\">Hello</span>\n<span data-i=\"1\">world</span></p>"
+	for _, supported := range []bool{true, false} {
+		t.Run(fmt.Sprint(supported), func(t *testing.T) {
+			t.Setenv("GO_WANT_HTML_HELPER", fmt.Sprint(supported))
+			runner := NewNativeRunner(NativeOptions{WorkerCommand: mockHelperCommand(t)})
+			defer func() { _ = runner.Close() }()
+			htmlRunner, ok := runner.(htmlNativeRunner)
+			if !ok {
+				t.Fatal("desktop helper has no HTML mode")
+			}
+			got, err := htmlRunner.TranslateHTML(t.Context(), models, projection)
+			if !supported {
+				if err == nil {
+					t.Fatal("old helper must reject HTML mode")
+				}
+			} else if err != nil || got != strings.ReplaceAll(projection, "Hello", "Hola") {
+				t.Fatalf("HTML=%q err=%v", got, err)
+			}
+			// Plain text remains supported after either success or rejection.
+			plain, err := runner.Translate(t.Context(), models, []string{"hello"})
+			if err != nil || len(plain) != 1 || !strings.HasSuffix(plain[0], "]HELLO") {
+				t.Fatalf("plain=%v err=%v", plain, err)
+			}
+		})
 	}
 }
