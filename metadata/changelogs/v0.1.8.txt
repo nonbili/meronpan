@@ -1,0 +1,2 @@
+- Add opt-in local HTML translation with Firefox Translations over MCP
+- Clear the previous translation when new text stops at a download prompt or problem
