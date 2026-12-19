@@ -292,6 +292,7 @@ EOF
     export CFLAGS="-arch x86_64 -mmacosx-version-min=15.0"
     MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
     "$CMAKE_BIN" "${COMMON_CMAKE_ARGS[@]}" \
+      -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
       -DCMAKE_OSX_ARCHITECTURES=x86_64 \
       -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
       "-DCMAKE_OSX_SYSROOT=$MACOS_SDK" \

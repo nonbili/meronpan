@@ -26,7 +26,9 @@ jobs:
             helper_target: windows-amd64
             artifact: meronpan-windows-amd64
             tags: ''
-          - os: macos-15-intel
+          # Cross-compile amd64 on Apple Silicon: Intel runners are 2-3x slower
+          # and drop stapler connections to CloudKit more often.
+          - os: macos-15
             platform: darwin/amd64
             helper_target: darwin-amd64
             artifact: meronpan-darwin-amd64
@@ -181,6 +183,14 @@ jobs:
           DMG_PATH="dist/${{ matrix.artifact }}.dmg"
           mkdir -p dist
           rm -rf "$DMG_ROOT" && mkdir -p "$DMG_ROOT"
+
+          # The amd64 build is cross-compiled; make sure nothing in it fell
+          # back to the runner's own arch.
+          want=$([ "${{ matrix.platform }}" = darwin/amd64 ] && echo x86_64 || echo arm64)
+          for bin in meronpan meronpan-apple-translate meronpan-bergamot; do
+            got=$(lipo -archs "$APP_PATH/Contents/MacOS/$bin")
+            [ "$got" = "$want" ] || { echo "$bin is $got, want $want" >&2; exit 1; }
+          done
 
           if [ -n "${KEYCHAIN_PATH:-}" ] && [ -n "${TEAM_ID:-}" ]; then
             SIGNING_IDENTITY="Developer ID Application: Nonbili Inc. ($TEAM_ID)"
