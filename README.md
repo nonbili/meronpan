@@ -35,6 +35,10 @@ agent's tools turned off. Meronpan never switches to an agent on its own.
 six-digit code; check it and choose **Allow**. Remove Meron any time under
 **Settings › Connected apps**.
 
+On Android there is nothing to pair: choose Meronpan under **Settings ›
+Messages › Translation** in Meron. Other apps can translate with Meronpan too;
+see [CONTRIBUTING.md](CONTRIBUTING.md#android-service).
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for building and testing Meronpan.

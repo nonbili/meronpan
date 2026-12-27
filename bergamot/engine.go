@@ -107,6 +107,21 @@ func (e *Engine) SupportsTarget(ctx context.Context, targetLang string) bool {
 	return reg.SupportsTarget(targetLang)
 }
 
+// TargetLanguages returns the canonical tags the registry can translate into.
+func (e *Engine) TargetLanguages(ctx context.Context) ([]string, error) {
+	if e.store == nil {
+		return nil, &meronpan.ProblemError{
+			Problem: protocol.ProblemFailed,
+			Err:     errors.New("bergamot store not configured"),
+		}
+	}
+	reg, err := e.store.Registry(ctx)
+	if err != nil {
+		return nil, mapDownloadError(ctx, err)
+	}
+	return reg.SupportedTargetLanguages(), nil
+}
+
 // Close stops the native runner and prevents further requests.
 func (e *Engine) Close() error {
 	e.mu.Lock()

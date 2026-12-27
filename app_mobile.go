@@ -210,20 +210,42 @@ func newMobileBergamotEngine(store *bergamot.Store) *bergamot.Engine {
 	})
 }
 
+var (
+	sharedEngineMu sync.Mutex
+	sharedEngine   *bergamot.Engine
+)
+
+// sharedMobileEngine returns the process's one Bergamot engine, so the app and
+// the Android translation service never load a model or download it twice.
+func sharedMobileEngine(stateDir, runtimeDir string) *bergamot.Engine {
+	sharedEngineMu.Lock()
+	defer sharedEngineMu.Unlock()
+	if sharedEngine == nil {
+		sharedEngine = newMobileBergamotEngine(bergamot.NewStore(bergamot.StoreOptions{
+			StateDir:          stateDir,
+			DownloadLifecycle: newMobileDownloadLifecycle(),
+			BundledRuntime:    true,
+			BundledRuntimeDir: runtimeDir,
+		}))
+	}
+	return sharedEngine
+}
+
+// forgetSharedEngine makes the next caller build a new engine once this one closes.
+func forgetSharedEngine() {
+	sharedEngineMu.Lock()
+	sharedEngine = nil
+	sharedEngineMu.Unlock()
+}
+
 func NewApp() *App {
 	dir := appStateDir()
 	rtDir := mobileBundledRuntimeDir()
 	log.Printf("meronpan mobile: stateDir=%s bundledRuntimeDir=%s", dir, rtDir)
-	store := bergamot.NewStore(bergamot.StoreOptions{
-		StateDir:          dir,
-		DownloadLifecycle: newMobileDownloadLifecycle(),
-		BundledRuntime:    true,
-		BundledRuntimeDir: rtDir,
-	})
 	return &App{
 		stateDir: dir,
 		prefs:    loadUIPrefs(dir),
-		bergamot: newMobileBergamotEngine(store),
+		bergamot: sharedMobileEngine(dir, rtDir),
 		inFlight: make(map[string]context.CancelFunc),
 	}
 }
@@ -299,13 +321,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.mu.Lock()
 	a.prefs = loadUIPrefs(a.stateDir)
 	if a.bergamot == nil {
-		store := bergamot.NewStore(bergamot.StoreOptions{
-			StateDir:          a.stateDir,
-			DownloadLifecycle: newMobileDownloadLifecycle(),
-			BundledRuntime:    true,
-			BundledRuntimeDir: mobileBundledRuntimeDir(),
-		})
-		a.bergamot = newMobileBergamotEngine(store)
+		a.bergamot = sharedMobileEngine(a.stateDir, mobileBundledRuntimeDir())
 	}
 	if a.apple == nil {
 		a.apple = newMobileAppleEngine(a.bergamot.DetectLanguage)
@@ -348,6 +364,7 @@ func (a *App) Shutdown() {
 	a.mu.Unlock()
 
 	if drv != nil {
+		forgetSharedEngine()
 		_ = drv.Close()
 	}
 }

@@ -36,6 +36,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
+import jp.nonbili.meronpan.BundledModel;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -114,7 +116,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Ensure bundled fastText LID model is extracted to app storage for
         // native fastText C++ access before initializing the Go runtime.
-        extractBundledLIDModel();
+        BundledModel.extract(this);
 
         // Initialize the native Go library
         bridge = new WailsBridge(this);
@@ -374,36 +376,6 @@ public class MainActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (bridge != null) {
             bridge.onRequestPermissionsResult(requestCode, grantResults);
-        }
-    }
-
-    /**
-     * Extract bundled fastText LID model (lid.176.ftz) from APK assets into
-     * app internal storage so native C++ fastText can open it directly.
-     */
-    private void extractBundledLIDModel() {
-        File dir = new File(getFilesDir(), "meronpan/bergamot/runtime");
-        File dst = new File(dir, "lid.176.ftz");
-        try (InputStream in = getAssets().open("bergamot-runtime/lid.176.ftz")) {
-            if (!dir.exists() && !dir.mkdirs()) {
-                return;
-            }
-            if (dst.exists() && dst.length() > 0) {
-                return;
-            }
-            File tmp = new File(dir, "lid.176.ftz.tmp");
-            try (OutputStream out = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                }
-            }
-            if (!tmp.renameTo(dst)) {
-                tmp.delete();
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "extractBundledLIDModel failed", e);
         }
     }
 

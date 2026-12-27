@@ -37,8 +37,10 @@ const (
 	ProblemDownloadFailed       Problem = "download_failed"
 	ProblemBadOutput            Problem = "bad_output"
 	ProblemTooLong              Problem = "too_long"
-	ProblemTimeout              Problem = "timeout"
-	ProblemFailed               Problem = "failed"
+	// ProblemMeteredDownload is only returned by the Android service.
+	ProblemMeteredDownload Problem = "metered_download"
+	ProblemTimeout         Problem = "timeout"
+	ProblemFailed          Problem = "failed"
 )
 
 // BackendRef identifies a translation backend.

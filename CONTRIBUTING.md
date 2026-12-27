@@ -86,6 +86,7 @@ Tests that download real engines or call real agents are opt-in:
 | `argos/` | Argos Translate: Python runtime install, model downloads, worker |
 | `appletranslate/` | Apple Translation (macOS 26+): Swift NDJSON sidecar helper and Go engine |
 | `acp/` | coding agents: `agy` over ACP, Claude Code and Codex through their CLIs, with tools locked down |
+| `companion/` | requests from other Android apps such as Meron, which bind `TranslationService` instead of using MCP |
 | `textseg/` | hard-wrap aware text segmentation shared by the engines |
 
 ## MCP interface
@@ -104,6 +105,27 @@ On startup (except `wails3 dev`) and whenever the MCP port changes, Meronpan
 atomically writes `<os.UserConfigDir()>/meronpan/app.json` (`0644`) with
 `{executable, port, version, protocolVersion}` so companion apps like Meron can
 discover its binary and configured port automatically.
+
+## Android service
+
+Any Android app can translate with Meronpan by binding
+`jp.nonbili.meronpan/jp.nonbili.meronpan.TranslationService`. Copy
+[`ITranslationService.aidl`](build/android/app/src/main/aidl/jp/nonbili/meronpan/ITranslationService.aidl)
+and add `<package android:name="jp.nonbili.meronpan" />` to the manifest's
+`<queries>`. `call(method, payload)` takes and returns JSON, and blocks, so call
+it off the main thread:
+
+| Method | Payload | Reply |
+| --- | --- | --- |
+| `languages` | | `tags` |
+| `check` | `text`, `targetLanguage` | `ready`, `sourceLanguage`, `totalBytes` left to download |
+| `translate` | `text`, `targetLanguage`, optional `sourceLanguage`, `allowMeteredDownload` | `text`, `sourceLanguage` |
+| `cancel` | `requestId` | |
+
+Any request can carry a unique `requestId` to cancel it by. A failed one replies
+with a `problem` code from [`protocol/protocol.go`](protocol/protocol.go);
+`metered_download` means a model is missing on a metered network, so ask the user
+and send `allowMeteredDownload: true`.
 
 ## Downloads
 

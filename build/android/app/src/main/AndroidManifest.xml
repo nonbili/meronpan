@@ -49,6 +49,12 @@
             android:name=".WailsForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Translates for other apps, such as Meron. -->
+        <service
+            android:name="jp.nonbili.meronpan.TranslationService"
+            android:exported="true"
+            tools:ignore="ExportedService" />
     </application>
 
 </manifest>
