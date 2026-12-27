@@ -67,9 +67,6 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build Android application
-        env:
-          # NDK r27 needs explicit linker flags for 16 KB page support.
-          CGO_LDFLAGS: '-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384'
         run: wails3 task android:build PRODUCTION=true ARCH=arm64
 
       - name: Decode signing keystore

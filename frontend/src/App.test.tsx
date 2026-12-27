@@ -56,7 +56,12 @@ describe("App", () => {
       prefs.resolve({
         defaultEngine: "",
         tabs: [
-          { id: "saved", targetLanguage: "ja", sourceText: "Saved draft" },
+          {
+            id: "saved",
+            sourceLanguage: "de",
+            targetLanguage: "ja",
+            sourceText: "Saved draft",
+          },
         ],
         activeTabId: "saved",
       });
@@ -65,6 +70,8 @@ describe("App", () => {
         expect(translations).toEqual([
           expect.objectContaining({ text: source.value, targetLanguage: "ja" }),
         ]);
+        // Shared text can be in any language, not just the saved tab's.
+        expect((translations[0] as any).sourceLanguage || "").toBe("");
       });
 
       pending.push("Bonsoir");
@@ -81,6 +88,51 @@ describe("App", () => {
       delete (window as any).wails;
     }
   });
+
+  for (const mobile of [true, false]) {
+    it(`${mobile ? "translates" : "does not translate"} restored tabs as they are shown on ${mobile ? "mobile" : "desktop"}`, async () => {
+      const translations: string[] = [];
+      installMockBridge(
+        defaultMockResponses({
+          "app.info": () => ({ mobile }),
+          "prefs.get": () => ({
+            defaultEngine: "",
+            tabs: [
+              { id: "a", targetLanguage: "en", sourceText: "Hallo" },
+              { id: "b", targetLanguage: "en", sourceText: "Bonjour" },
+            ],
+            activeTabId: "a",
+          }),
+          "translate.backends": () => ({
+            backends: [{ id: "bergamot", available: true, onDevice: true }],
+          }),
+          "bergamot.check": () => ({ ready: true }),
+          "translate.text": (payload: any) => {
+            translations.push(payload.text);
+            return {
+              text: `${payload.text} translated`,
+              sourceLanguage: "de",
+              backend: "bergamot",
+            };
+          },
+        }),
+      );
+      const { getAllByRole, queryByText } = render(<App />);
+      await waitFor(() => expect(getAllByRole("tab")).toHaveLength(2));
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+      await settle();
+      expect(translations).toEqual(mobile ? ["Hallo"] : []);
+      fireEvent.click(getAllByRole("tab")[1]);
+      await settle();
+      expect(translations).toEqual(mobile ? ["Hallo", "Bonjour"] : []);
+      // A tab that already translated keeps its result.
+      fireEvent.click(getAllByRole("tab")[0]);
+      await settle();
+      expect(translations).toHaveLength(mobile ? 2 : 0);
+      expect(queryByText("Hallo translated") !== null).toBe(mobile);
+    });
+  }
 
   it("renders quiet shell without branding/MCP port, and shows MCP error line only when port fails", async () => {
     installMockBridge(defaultMockResponses());

@@ -1,0 +1,5 @@
+- Translate your mail in Meron with Meronpan, without opening it
+- Larger buttons that are easier to tap
+- The language picker no longer opens the keyboard by itself
+- Shared text is translated from its own language, not the one picked before
+- Translations come back when Android has closed the app in the background

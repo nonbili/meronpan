@@ -27,3 +27,9 @@ wails_windows_*.syso
 /build/native-bergamot/
 /build/ios/xcode/
 /bergamot/helperbin/
+/.env.local
+# fastlane (bundler installs gems locally)
+/.bundle/
+/fastlane/README.md
+/fastlane/report.xml
+/fastlane/Preview.html

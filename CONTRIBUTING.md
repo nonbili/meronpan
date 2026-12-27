@@ -58,6 +58,30 @@ Increment `versionCode` for each new Android version. A manual run from a
 branch uploads the signed APK as a workflow artifact. Android releases leave
 the repository's latest release slot available for desktop updates.
 
+#### Google Play
+
+`scripts/upload-google-play.ts` builds a signed ARM64 AAB and uploads it with
+fastlane. Release notes come from
+`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+
+```sh
+bundle config set --local path .bundle && bundle install  # once
+scripts/upload-google-play.ts [internal|alpha|beta|production]  # default: internal
+```
+
+Set `GOOGLE_PLAY_JSON_KEY` to the Play service account JSON file, in the
+environment or `.env.local`. The upload key comes from `ANDROID_KEYSTORE_FILE`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, or
+the `NB_UPLOAD_*` properties in `~/.gradle/gradle.properties`.
+`SKIP_UPLOAD=1` only builds, and `SKIP_BUILD=1` uploads the last build.
+
+The Play API cannot create an app, so upload the first AAB
+(`build/bin/meronpan.aab`) by hand in Play Console. From then until the app is
+first published, Play only takes `GOOGLE_PLAY_RELEASE_STATUS=draft`.
+
+`GOOGLE_PLAY_JSON_KEY=<service-account.json> bundle exec fastlane android upload_listing`
+uploads the store listing in `fastlane/metadata/android/`.
+
 ## Test
 
 ```sh

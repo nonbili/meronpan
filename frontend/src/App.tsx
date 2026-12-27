@@ -41,6 +41,7 @@ import {
 import {
   activeTab$,
   addTab,
+  applySharedText,
   closeActiveTab,
   flushPendingTabsPersist,
   handleTranslateProgressEvent,
@@ -53,7 +54,7 @@ import {
   switchTabByIndex,
   tabs$,
   targetPickerOpen$,
-  updateSourceText,
+  translateRestoredTab,
 } from "./states/translation";
 import { applyUpdateStatus, runUpdateCheck } from "./states/update";
 
@@ -77,6 +78,7 @@ export function App() {
   const recentTargetLanguages = useValue(recentTargetLanguages$);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const appStateReady = useRef<Promise<void> | null>(null);
+  const firstTextReady = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const stopSystemTheme = subscribeSystemTheme(() => theme$.peek());
@@ -123,7 +125,7 @@ export function App() {
           const texts: string[] = await response.json();
           if (disposed) return;
           for (const text of texts) {
-            if (text.trim()) updateSourceText(text);
+            if (text.trim()) applySharedText(text);
           }
         })
         .catch(() => undefined);
@@ -132,6 +134,7 @@ export function App() {
       window.addEventListener(SHARED_TEXT_EVENT, pullSharedText);
       pullSharedText();
     }
+    firstTextReady.current = sharedTextPull;
 
     const onResize = () => {
       void invoke("window.resized").catch(() => undefined);
@@ -186,6 +189,12 @@ export function App() {
       offUpdate();
     };
   }, []);
+
+  // Mobile systems often end the app in the background, so translate the
+  // restored tabs again as they are shown, unless shared text replaces theirs.
+  useEffect(() => {
+    if (isMobile) void firstTextReady.current?.then(translateRestoredTab);
+  }, [isMobile, activeTab.id]);
 
   useEffect(() => {
     if (!autoUpdateCheck || isMobile) return;

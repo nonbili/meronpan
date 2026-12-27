@@ -498,6 +498,27 @@ export function updateSourceText(value: string): void {
   }
 }
 
+/** Puts text shared from another app in the active tab, whatever its language. */
+export function applySharedText(value: string): void {
+  updateTab(activeTabId$.peek(), (tab) => ({ ...tab, sourceLanguage: "" }));
+  updateSourceText(value);
+}
+
+/**
+ * Translates the active tab if it was restored from the last run. Only the text
+ * is saved, and a tab has no runtime until it first translates.
+ */
+export function translateRestoredTab(): void {
+  const tab = getActiveTab();
+  if (
+    !tabRuntimes.has(tab.id) &&
+    tab.sourceText.trim() &&
+    isEffectiveOnDevice()
+  ) {
+    void runTranslation({ tabId: tab.id });
+  }
+}
+
 export function clearSourceText(): void {
   const tabId = activeTabId$.peek();
   clearTabAutoTranslateTimer(tabId);

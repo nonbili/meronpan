@@ -1,0 +1,12 @@
+Meronpan translates text on your device. What you type is never sent to a translation service.
+
+Features:
+- Translate offline: each language is a one-time download, and after that no connection is needed
+- Detect the source language automatically
+- Translate text you select in other apps, or share it to Meronpan
+- Keep several translations open in tabs
+- Translate your mail in Meron without leaving it
+
+Meronpan uses Firefox Translations, the open source translation engine and models made by Mozilla. It needs no account.
+
+Meronpan is open source: https://github.com/nonbili/meronpan

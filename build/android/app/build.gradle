@@ -13,10 +13,10 @@ android {
 
     defaultConfig {
         applicationId = "jp.nonbili.meronpan"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.2"
+        versionCode = 2
+        versionName = "0.1.3"
 
         // Configure supported ABIs
         ndk {
@@ -24,19 +24,24 @@ android {
         }
     }
 
-    def keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
+    // The upload keystore: from ANDROID_KEYSTORE_* environment variables, else
+    // the shared NB_UPLOAD_* Gradle properties in ~/.gradle/gradle.properties.
+    def envKeystore = System.getenv("ANDROID_KEYSTORE_FILE")
+    def signingValue = { String env, String prop ->
+        envKeystore ? System.getenv(env) : providers.gradleProperty(prop).getOrNull()
+    }
+    def keystoreFile = signingValue("ANDROID_KEYSTORE_FILE", "NB_UPLOAD_STORE_FILE")
     def hasKeystore = keystoreFile != null && !keystoreFile.trim().isEmpty()
 
     signingConfigs {
-        // A real keystore can be provided via environment variables; without
-        // one, release builds are signed with the debug keystore so they can
-        // be installed for testing (not suitable for Play Store uploads).
+        // Without an upload keystore, release builds are signed with the debug
+        // keystore so they can be installed for testing, but Play rejects them.
         release {
             if (hasKeystore) {
                 storeFile = file(keystoreFile)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                storePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "NB_UPLOAD_STORE_PASSWORD")
+                keyAlias = signingValue("ANDROID_KEY_ALIAS", "NB_UPLOAD_KEY_ALIAS")
+                keyPassword = signingValue("ANDROID_KEY_PASSWORD", "NB_UPLOAD_KEY_PASSWORD")
             }
         }
     }
