@@ -1,33 +1,43 @@
 <h1 align="center">Meronpan</h1>
 <div align="center">
-  <p>Translation that stays on your desktop</p>
+  <p>Translation that stays on your device</p>
   <img src="build/appicon.png" width="128" alt="Meronpan">
 </div>
 
-Meronpan is a desktop translator. Use it on its own, or let
+Meronpan is a translator for Android and desktop. Use it on its own, or let
 [Meron](https://github.com/nonbili/meron) use it to translate your mail.
 
-Download installers from GitHub.
+Install from Google Play, or download the desktop app and APK from GitHub.
 
+[<img src="https://img.shields.io/badge/Google_Play-01875f?style=for-the-badge&logo=google-play"
+      alt="Get it on Google Play"
+      height="50">](https://play.google.com/store/apps/details?id=jp.nonbili.meronpan)
 [<img src="https://img.shields.io/badge/GitHub%20Releases-100000?style=for-the-badge&logo=github"
       alt="Get it on GitHub"
+      hspace="8"
       height="50">](https://github.com/nonbili/meronpan/releases)
+
+## Screenshots
+
+| On your device | Tabs | Languages | Offline |
+| --- | --- | --- | --- |
+| ![A German to English translation](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Translations in tabs](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![The language picker](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Downloading a language for offline use](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) |
 
 ## Features
 
 - Translate offline, privately, on your device
-- Or use the coding agent you already have
+- Or use the coding agent you already have (desktop)
 - Translate your mail in Meron
 
 ## How it works
 
 **On your device.** Meronpan uses Firefox Translations, Mozilla's translation
 engine. Each language is a one-time download the first time you use it; after
-that, translation works offline and nothing leaves your computer. Argos
-Translate, set up in Settings, covers more languages, and on macOS 26+ you can
-also pick Apple Translation from the engine menu.
+that, translation works offline and your text stays on your device. On
+desktop, Argos Translate, set up in Settings, covers more languages, and on
+macOS 26+ you can also pick Apple Translation from the engine menu.
 
-**With a coding agent.** Pick Antigravity, Claude Code or Codex if you have one
+**With a coding agent (desktop).** Pick Antigravity, Claude Code or Codex if you have one
 installed. Your text goes to that service under your own account, with the
 agent's tools turned off. Meronpan never switches to an agent on its own.
 
