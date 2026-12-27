@@ -218,7 +218,8 @@ func (e *Engine) translate(ctx context.Context, req meronpan.TranslateRequest, d
 
 	rtFiles, err := e.store.EnsureRuntime(ctx, func(done, total float64) {
 		if onProgress != nil && total > 0 {
-			onProgress(done*0.25, total)
+			// About 1 MB, so it counts for nothing next to the models.
+			onProgress(0, 1.0)
 		}
 	})
 	if err != nil {
@@ -274,9 +275,9 @@ func (e *Engine) translate(ctx context.Context, req meronpan.TranslateRequest, d
 	for i, spec := range plan {
 		pf, err := e.store.EnsurePair(ctx, spec, func(done, total float64) {
 			if onProgress != nil && total > 0 {
-				// Map download progress across all legs into 0.25..0.90.
-				legFraction := (float64(i) + done/total) / float64(len(plan))
-				onProgress(0.25+0.65*legFraction, 1.0)
+				// The share of all legs, which for a single model is the same
+				// percentage as in the Android download notification.
+				onProgress((float64(i)+done/total)/float64(len(plan)), 1.0)
 			}
 		})
 		if err != nil {

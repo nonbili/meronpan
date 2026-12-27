@@ -13,9 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	meronpan "github.com/nonbili/meronpan/server"
 )
 
 const sampleModelsFixture = `{
@@ -351,6 +355,92 @@ func TestStoreDownloaderProgressHashAtomicityAndOffline(t *testing.T) {
 	}
 	if _, err := offlineStore.EnsurePair(t.Context(), offlineReg.Pairs["en-de"], nil); err != nil {
 		t.Fatalf("offline EnsurePair failed: %v", err)
+	}
+}
+
+type recordingLifecycle struct{ got []float64 }
+
+func (l *recordingLifecycle) Begin(string) (func(progress, total float64), func()) {
+	return func(done, total float64) { l.got = append(l.got, done/total) }, func() {}
+}
+
+// The app and the Android notification show the same download, so their
+// percentages have to agree.
+func TestDownloadProgressMatchesLifecycle(t *testing.T) {
+	model := bytes.Repeat([]byte("m"), 200)
+	var srvURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/db/models.json":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"generated": "2026-11-30T00:00:00Z",
+				"baseUrl":   srvURL,
+				"models": map[string]any{"fr-en": []map[string]any{{
+					"architecture":   "base",
+					"releaseStatus":  "Release Desktop",
+					"sourceLanguage": "fr",
+					"targetLanguage": "en",
+					"files": map[string]any{
+						"model":            map[string]any{"path": "model.gz", "uncompressedSize": len(model), "uncompressedHash": sha256Hex(model)},
+						"lexicalShortlist": map[string]any{"path": "lex.gz"},
+						"vocab":            map[string]any{"path": "vocab.gz"},
+					},
+				}}},
+			})
+		case "/model.gz":
+			raw := gzipBytes(t, model)
+			w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
+			_, _ = w.Write(raw[:len(raw)/4])
+			w.(http.Flusher).Flush()
+			time.Sleep(2 * downloadProgressInterval)
+			_, _ = w.Write(raw[len(raw)/4:])
+		default:
+			_, _ = w.Write(gzipBytes(t, []byte("x")))
+		}
+	}))
+	srvURL = srv.URL
+	defer srv.Close()
+
+	for name, download := range map[string]func(*Engine, func(done, total float64)) error{
+		"translate": func(e *Engine, progress func(done, total float64)) error {
+			_, err := e.Translate(t.Context(), meronpan.TranslateRequest{Text: "Bonjour", TargetLanguage: "en"}, progress)
+			return err
+		},
+		"download": func(e *Engine, progress func(done, total float64)) error {
+			return e.DownloadPair(t.Context(), "fr-en", progress)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			lifecycle := &recordingLifecycle{}
+			store := NewStore(StoreOptions{
+				StateDir:          t.TempDir(),
+				ModelsBaseURL:     srv.URL,
+				HTTPClient:        srv.Client(),
+				DownloadLifecycle: lifecycle,
+			})
+			rtDir := filepath.Join(store.RootDir(), "runtime")
+			if err := os.MkdirAll(rtDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(rtDir, "lid.176.ftz"), []byte("l"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			runner := &fakeNativeRunner{}
+			runner.available.Store(true)
+			eng := NewEngine(EngineOptions{Store: store, Native: runner})
+			defer func() { _ = eng.Close() }()
+
+			var got []float64
+			if err := download(eng, func(done, total float64) { got = append(got, done/total) }); err != nil {
+				t.Fatal(err)
+			}
+			if len(lifecycle.got) < 2 || lifecycle.got[0] >= 0.5 {
+				t.Fatalf("expected progress from early in the download, got %v", lifecycle.got)
+			}
+			if len(got) < len(lifecycle.got) || !slices.Equal(got[:len(lifecycle.got)], lifecycle.got) {
+				t.Fatalf("app progress %v does not match lifecycle progress %v", got, lifecycle.got)
+			}
+		})
 	}
 }
 

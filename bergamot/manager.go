@@ -149,14 +149,14 @@ func (e *Engine) DownloadPair(ctx context.Context, pairKey string, onProgress Pr
 	}
 	if _, err := e.store.EnsureRuntime(ctx, func(done, total float64) {
 		if onProgress != nil && total > 0 {
-			onProgress(done*0.2, total)
+			onProgress(0, 1.0) // About 1 MB, so it counts for nothing next to the model.
 		}
 	}); err != nil {
 		return mapDownloadError(ctx, err)
 	}
 	if _, err := e.store.EnsurePair(ctx, spec, func(done, total float64) {
 		if onProgress != nil && total > 0 {
-			onProgress(0.2+0.8*(done/total), 1.0)
+			onProgress(done/total, 1.0)
 		}
 	}); err != nil {
 		return mapDownloadError(ctx, err)
